@@ -1,0 +1,105 @@
+﻿帮助;Help|查看帮助|从这里打开当前模块的帮助。常用功能可直接停留在菜单上看提示。
+添加数据系列（对话框）;添加数据系列 (对话框);Add Series;Add Serie;Add Series (Dialog);添加数据系列;添加曲线|添加监控曲线|信号  LTE-SC-RSRP\n上传  LTE-UlThroughput
+选择系列颜色;Select Series Color;Select Serie Color|更改曲线颜色|先选曲线，再挑颜色。例如用蓝色表示信号功率，橙色表示质量。
+Remove Serie;Remove Series|移除单条曲线|选择要移除的曲线。原始日志仍保留，可随时重新添加。
+Show Balloon|显示数据点标签|选择一条曲线，让图上显示数据点的数值。
+Composite Serie Mode;Composite Series Mode|组合曲线显示方式|比较多条曲线时使用，例如对照当前小区和邻区的信号强度。
+Time Grid View|时间网格视图|对齐时间刻度，找出信号变化与卡顿是否发生在同一时刻。
+播放;Play|开始或继续播放|选好曲线后再播放。没有数据时先检查 Logger 的消息数。
+暂停;Pause|暂停刷新|临时停下读数。要确认是否还在记录，请看 Logger 的消息数。
+停止;Stop|停止当前操作|注意当前窗口。若在 Logger 中停止，后续日志将不再写入。只想读数请用暂停。
+导出为 *.csv;Export to *.csv;导出为 CSV|导出曲线数据|用 Excel 比较速率。需要完整故障现场时，请另用 Ctrl+E 导出原始日志。
+停靠图例;Dock Legend;Dock Lengend|固定曲线说明|图例标明各颜色代表的指标。遮住曲线时可切换停靠方式。
+水平图例;Horizontal Legend|横向排列曲线说明|图表较宽时横排更易读，名称挤在一起时切回纵排。
+移除图表;Remove Chart|移除整个图表区域|可能连同多条曲线一起移除。只去掉一条线请用 Remove Serie。
+打印;Print|打印当前图表|先核对图表和时间范围。要继续计算请导出 CSV。
+Dimension|图表布局|选 2 × 1，分开画信号和速率，按相同时间对照。
+Graph-Online;GraphViewer;Graph;图表;Graph-Offline|网络曲线|右键图表 → 添加数据系列 → 选择 LTE-SC-RSRP。图表空白不代表信号为零。
+Dashboard;仪表盘;New/Configure Dashboard|实时参数面板|新建面板，选择诊断设备，再添加服务小区功率和质量。设备需上报相关信息。
+LTE-SC-RSRP;RSRP|服务小区信号功率 · dBm|越接近 0 通常越强。例如 −85 dBm 比 −105 dBm 强 20 dB。
+LTE-SC-RSRQ;RSRQ|服务小区信号质量 · dB|通常数值越高越好。若功率不变但质量下降，可对照 SINR。
+LTE-SC-SINR;SINR|信号相对干扰和噪声的强弱 · dB|通常越高越好。音频卡顿时，查看这一时刻是否明显下降。
+LTE-NC-RSRP|邻区接收功率|与 LTE-SC-RSRP 对照，区分邻区和当前正在使用的小区。
+LTE-NC-RSRQ|邻区信号质量|用于比较周围小区的接收质量，和当前小区的 RSRQ 分开看。
+LTE-ANT0-RSSI;LTE-ANT1-RSSI;RSSI|天线总接收功率 · dBm|包含干扰和噪声。总功率很强也可能传输不畅，请同时观察 SINR。
+LTE-PCI;PCI|物理小区标识|编号大小不代表信号好坏。编号变化时可结合频点判断是否切换了小区。
+LTE-UlBler;LTE-DlBler;BLER|传输块错误比例|UL 是上行，DL 是下行。通常越低越好，不能直接当成应用层丢包率。
+LTE-UlThroughput;UL Throughput;TX_Throughput|上行速率 · 设备发往网络|上传音频时观察。例：80 Kbps 约为 10 KB/s。
+LTE-DlThroughput;DL Throughput;RX_Throughput|下行速率 · 网络发往设备|播放网络音频时观察。没有下载任务时，速率低是常见现象。
+LTE-SNR;SNR|信噪比|比较信号和噪声强弱。通常越高越好。
+LTE-CQI-TB0;LTE-CQI-TB1;CQI|信道质量指示|用于网络选择传输方式。一般值越大，可支持的传输效率越高。
+LTE-PUSCH-Power;LTE-PUCCH-Power;LTE-PRACH-Power|终端上行发射功率|观察设备发射时的功率变化，不要当作接收信号强度。
+LTE-BandWidth|LTE 带宽|表示频谱资源宽度，不能直接换算成实际下载速度。
+MiniViewer|快速查看业务打印|先看 Data 列。双击一条记录可尝试定位到 LogViewer 对应消息。
+LogViewer|查看详细消息|按 Ctrl+F 搜索，按 Ctrl+F2 标记关键时刻。展开过滤器可选择显示的模块。
+Logger;日志记录信息|日志记录状态|消息数持续增加说明正在收到数据。若数字增加而列表为空，请检查显示过滤器。
+Device Communication;设备通信;通信设置|配置设备连接|选择正确的诊断设备和端口。底部设备灯绿色表示已连接，红色表示连接未成功。
+数据库;诊断库;诊断库 CRC|检查解析库版本|右侧数据库灯红色通常表示版本不匹配。先核实固件版本，再选配套的数据库。
+消息数;吞吐量|检查日志是否到达|观察几秒，确认消息数是否增加。这里的条/秒表示日志量，不能当作 4G 网速。
+开始;Start|开始记录或刷新|在 Logger 中点击开始后，看消息数是否增加。诊断口未连接时仍可能没有数据。
+清空查看器;Clear Viewer|清理当前显示|先导出关键日志，再清空当前窗口，方便只看下一次操作。
+显示过滤器;Show Filter;Filter;过滤器|选择需要显示的消息|在 LogViewer 里选择设备，再勾选消息并刷新。显示过滤不修改固件。
+载入全部过滤器（CSV）;Load All Filters (CSV);载入全部过滤器 (CSV)|切换日志筛选方案|先保存自定义筛选。A01_Daily 看业务和异常，06_FULL 查看模板中的全部消息。
+保存全部过滤器（CSV）;Save All Filters (CSV)|保存当前筛选|按场景另存为新 CSV，例如网络排查。留好原来的 WS.csv。
+刷新;Refresh|应用当前显示设置|修改 LogViewer 的勾选项后刷新。如果内容消失，先检查选中了哪个设备。
+报告级别;Reporting Level|调整消息详细程度|日常可用 3 级，回放查细节可试 5 级。未采集的消息无法靠提高级别找回。
+导出日志文件;Export Log;导出日志|保留故障现场|按 Ctrl+E 导出，保留复现前后几秒和配套文件，再离线打开确认。
+查找;Find;列出全部匹配项|查找日志正文|Ctrl+F 选 Data，输入 disconnect，勾选列出全部匹配项。双击结果看前后消息。
+Perl 正则表达式;Regular Expression|一次查找多个关键词|例如输入 (?i)error 可忽略大小写查找 error。查普通文本请取消勾选。
+添加/移除书签;插入/移除书签;Insert/Remove Bookmark|标记关键记录|Ctrl+F2 添加或移除，F2 跳到下一处，Ctrl+B 查看全部。
+显示结构体;Show Structure|展开消息内部字段|在 LogViewer 中按住 Ctrl 双击一条可解析的消息，查看各字段值。
+设置消息颜色;Define Message Color|突出某类消息|例如给断言消息设红色。它按消息类型着色，不能直接匹配打印正文里的 ERROR。
+Index;索引|日志序号|记录异常序号，方便回放。经过筛选后不连续不等于丢日志。
+UE Time Stamp;终端时间|设备产生消息的时间|比较设备内部事件的先后。设备时间和电脑时间可能采用不同基准。
+PC Time Stamp|电脑接收时间|与服务器日志对照时先统一时区，注意传输和缓冲带来的延迟。
+Data|消息正文或数据|在日志列表中查看打印内容。在命令窗口中表示待发送参数，请核对输入格式。
+Task ID|任务标识|用于判断哪个系统任务产生了消息。例如 LTE_RRC_TASK_ID 对应无线资源控制任务。
+Signal Name|消息名称|按名称查找同类消息或配置颜色。相同名字可以对应不同的打印正文。
+Cell|小区信息|用于区分无线小区。数字大小不代表信号强弱。
+SFN;Frame Number|无线帧编号|用来对照无线事件的时序。帧号可能循环，不是电脑时钟。
+DIAG|诊断消息|在日志过滤器中常指通信侧消息。找业务打印可展开 MMI → LOG → uartlog。
+App-DIAG|应用侧诊断消息|常见音频和应用处理器消息。查内核输出可找 Diag → AP_LOG → Kmesg。
+GKI|系统任务间消息|用于跟踪请求、确认和通知。例：对照同一任务的请求和回复。
+DSP|数字信号处理器|用于音频、语音或基带处理。先查看消息，不熟悉命令时不要发送。
+UeConsole;UE Console;终端控制台|收发 AT 查询命令|确认 AT 设备后单发 AT。收到 OK 表示指令通道可用，不代表网络已连接。
+Load Script;载入脚本;加载脚本|载入批量指令|先检查 TXT 内容和设备。CAT_Daily 下的 AT01_Device.txt 用于查询版本。
+CommandConsole;Command Server;命令服务|固件内部调试命令|选中节点只查看定义。发送前确认目标、参数及副作用，普通 AT 查询优先使用 UeConsole。
+AT Commands;AT 命令|模组指令|AT+CSQ 查询信号，AT+CEREG? 查询 LTE 注册。支持范围依固件而定。
+ADB Commands;ADB 命令|Android 调试通道|仅适用于已配置 ADB 的目标。普通模组串口查询可用 AT 命令。
+Internal Services|内部服务|用于固件内部服务调试。需要对应服务的参数说明。
+Destination;目标|选择接收命令的设备|多台设备连接时先核对编号。诊断设备与 AT 设备可能使用不同端口。
+Macro;宏|批量执行命令|运行前逐条检查内容、目标和循环次数。不要直接运行来源不明的宏。
+History;历史|查看历史命令|可查找之前输入的命令。再次执行前确认参数仍适用。
+RF|射频调试|涉及无线收发与校准。查看信号强度用 GraphViewer 即可。
+UEFilter|终端上报过滤|会影响后续能抓到的消息。只想减少窗口内容时，请用 LogViewer 的显示过滤器。
+EE_HANDLER|异常处理模块|筛选日志可查复位和断言。命令树里带 Test 的节点可能主动触发异常。
+MMI;uartlog;WS;PSlog|业务打印通道|选择 A02_Print 可集中看业务日志。要同时看关键异常，选择 A01_Daily。
+OSA|操作系统抽象层|任务、定时器和内存管理相关。卡死时可从 K02_Task_Timer 入手。
+ACIPC;MSG_IPC|处理器间通信|排查不同处理器之间的请求和回复。可选 K05_IPC。
+PM;COMMPM|电源管理|排查休眠、唤醒和功耗时，使用 K06_Power。
+NVM;NvmEditor|掉电后仍保留的参数|修改前先备份并核实固件版本。校准数据不建议随意更改。
+LTE-rsrpA0dBm;LTE-rsrpA1dBm|单路天线参考信号功率|A0 和 A1 分别表示两路接收天线。把两条曲线放在一起，观察同一时刻的差值。
+LTE-UlGrantNum;LTE-UlGrantCount|上行调度授权次数|网络允许设备上传的次数。对照上行速率，次数多不一定传得快。
+LTE-UPlane-dlDataTotalLen;LTE-UPlane-dlPduTotalLen|下行数据长度|网络发往设备的数据量。PDU 表示协议数据单元，和应用收到的有效数据量可能不同。
+LTE-UPlane-ulSduTotalLen|上行数据长度|SDU 是上层交给本层的数据单元。长度与每秒速率要分开看。
+LTE-UPlane-ulGrantTotalLen|上行获分配的数据长度|看网络分配了多少上传容量。可和上行填充量一起看。
+LTE-UPlane-ulPaddingTotalLen;LTE-UPlane-dlPaddingTotalLen|填充数据长度|为填满传输块额外补上的数据。UL 表示上行，DL 表示下行。
+LTE-PHY-PS-Score-GSM;LTE-PHY-PS-Score-LTE;LTE-PHY-PS-Score-WB;NR-PHY-PS-Score-NR|不同频点的搜索评分|横轴是频点编号，可比较同制式的不同频点。评分算法由固件决定。
+LTE-PHY-PS-Spectrum-LTE-B000;LTE-PHY-PS-Spectrum-LTE-C000|频谱功率|沿频点编号查看接收功率分布。峰值表示该频点功率较强。
+LTE-PHY-SubStatus;LTE-PHY-SystemStatus|物理层运行状态|记录状态切换的时间。数值是状态码，具体含义看对应固件定义。
+LTE-agcGainPriTmp;LTE-agcGainSecTmp|自动增益控制|Pri 和 Sec 分别对应主路和辅路。反映接收端放大信号的程度。
+LTE-currFi;LTE-currGi;FiValue;GiValue|接收侧调试参数|观察参数发生变化的时间。Fi 和 Gi 的具体物理含义需查对应固件定义。
+MBSFN_BLER|多播传输块错误率|看多播数据中出错的比例。一般越低越好。
+MbsfnThroughput|多播数据速率|观察多播业务的接收速率。没有多播业务时可能没有数据。
+MPRValue;AMPRValue|发射功率回退参数|反映发射功率受限情况，不能用作接收信号强弱的指标。
+MSI_CorrectRecv;MTCH_CorrectRecv|正确接收次数|MSI 是多播调度信息，MTCH 是多播业务信道。可与错误次数对照。
+MSI_WronglyRecv;MTCH_WronglyRecv|错误接收次数|对照同一时段的接收总数，判断错误是否集中出现。
+MSI_RecvNum;MTCH_RecvNum|接收次数|与调度次数对照，检查多播接收情况。
+MSI_SchdNum;MTCH_SchdNum|调度次数|统计多播调度情况。调度不等于接收成功。
+MSI_Punctured;MTCH_Punctured|多播打孔统计|查看被标记为打孔的情况。具体计数规则依固件定义。
+Mode|模式编号|用于观察工作模式切换。编号和模式的对应关系由固件决定。
+PHR|发射功率余量|观察设备距离发射功率上限还剩多少空间。
+RecvDataLen|接收数据长度|单位是比特。8 比特等于 1 字节。
+2/3G|第二代和第三代移动网络|展开选择对应制式的测量指标。
+LTE|第四代移动网络|展开选择 4G 指标，例如服务小区信号功率。
+NR|第五代移动网络|展开选择 5G 指标。灰色时当前配置不可选。

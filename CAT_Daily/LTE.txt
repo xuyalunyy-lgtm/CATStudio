@@ -1,0 +1,17 @@
+﻿LTE 日常监控 | Device 0 (Diag)
+在 GraphViewer 中打开 Graph → Dashboard → New，选择单值参数（Single value）。
+建议分两组添加，名称分别为 LTE-RF 和 LTE-Data。
+
+LTE-RF    无线测量
+LTE-SC-RSRP
+LTE-SC-RSRQ
+LTE-SC-SINR
+LTE-ANT0-RSSI
+LTE-PCI
+
+LTE-Data    误块率与吞吐量
+LTE-DlBler
+LTE-UlThroughput(Kbps)
+LTE-DlThroughput(Kbps)
+
+指标需要终端上报对应测量值。面板空白不能直接判断为零流量。

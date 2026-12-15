@@ -1,0 +1,23 @@
+﻿LogViewer  |  Ctrl+F → 查找列选 Data → 勾选 Perl 正则表达式和列出全部匹配项。
+复制分类下方的一行，查普通文字时取消正则选项。结果仅供定位，需结合上下文判断。
+
+异常与复位
+(?i)(assert|fatal|panic|watchdog|wdt|exception|crash|reset|abort)
+
+内存与任务
+(?i)(out of memory|malloc.*fail|stack overflow|deadlock|poolbroken|semaphore.*timeout)
+
+网络注册
+(?i)(cereg|cgatt|cops|attach|detach|registration|reject|pdp|apn)
+
+业务连接
+(?i)(mqtt|connack|pingresp|disconnect|reconnect|keep.?alive)
+
+TCP 与 TLS
+(?i)(socket|tcp|dns|tls|ssl|handshake|certificate|timed? ?out)
+
+音频
+(?i)(audio|pcm|codec|underrun|overrun|vocoder|speaker|mic gain)
+
+错误和警告
+(?i)(error|fail|warn|invalid|timeout|denied|unreachable)

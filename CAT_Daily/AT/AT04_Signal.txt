@@ -1,0 +1,2 @@
+AT+CSQ
+AT+CESQ

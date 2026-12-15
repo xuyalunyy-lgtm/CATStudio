@@ -1,0 +1,3 @@
+AT+CEREG?
+AT+CGATT?
+AT+COPS?
