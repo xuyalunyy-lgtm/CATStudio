@@ -21,8 +21,11 @@ class TestView {
 }
 '@ | Set-Content -Encoding UTF8 -LiteralPath "$qa/Mock.cs"
 
-& "$net\csc.exe" /nologo /target:winexe /platform:x86 "/out:$qa\Exec\CATStudio.exe" "$qa\Mock.cs"
-$p=Start-Process "$qa\Exec\CATStudio.exe" -ArgumentList ('"'+$qa+'\hwnd"') -WindowStyle Hidden -PassThru
+& "$net\csc.exe" /nologo /target:winexe /platform:x86 "/out:$qa\Exec\CATStudio.bin" "$qa\Mock.cs"
+$si=[Diagnostics.ProcessStartInfo]::new("$qa\Exec\CATStudio.bin",('"'+$qa+'\hwnd"'))
+$si.UseShellExecute=$false
+$si.WindowStyle='Hidden'
+$p=[Diagnostics.Process]::Start($si)
 for($i=0;$i -lt 50 -and !(Test-Path "$qa\hwnd");$i++){Start-Sleep -Milliseconds 100}
 @'
 using System;
@@ -64,4 +67,4 @@ try{ & "$net\csc.exe" /nologo /codepage:65001 "/lib:$net\WPF" /r:UIAutomationCli
 if($LASTEXITCODE){throw "测试程序编译失败"}
 & "$qa\CAT_Daily\Check.exe" (Get-Content "$qa\hwnd")
 if($LASTEXITCODE){throw "测试失败"}
-}finally{if(!$p.HasExited -and $p.Path -eq "$qa\Exec\CATStudio.exe"){Stop-Process -InputObject $p}}
+}finally{if(!$p.HasExited -and $p.Path -eq "$qa\Exec\CATStudio.bin"){Stop-Process -InputObject $p}}

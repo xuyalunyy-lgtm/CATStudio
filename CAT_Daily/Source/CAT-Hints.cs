@@ -31,7 +31,7 @@ class Tips:Form {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,IntPtr l,uint f,uint t,out IntPtr result);
  [DllImport("oleacc.dll")]static extern int AccessibleObjectFromPoint(Point p,[MarshalAs(UnmanagedType.Interface)]out IAccessible a,[MarshalAs(UnmanagedType.Struct)]out object child);
  static string dir=AppDomain.CurrentDomain.BaseDirectory;
- static string exe=Path.GetFullPath(Path.Combine(dir,@"..\Exec\CATStudio.exe"));
+ static string exe=Path.GetFullPath(Path.Combine(dir,@"..\Exec\CATStudio.bin"));
  static Dictionary<string,Hint> db=new Dictionary<string,Hint>(StringComparer.OrdinalIgnoreCase);
  static HashSet<string> commands=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
  static string Norm(string s){
@@ -85,12 +85,12 @@ class Tips:Form {
  }
  static int Pid(IntPtr h){int id;GetWindowThreadProcessId(h,out id);return id;}
  static bool IsCat(int pid){
-  try{using(Process p=Process.GetProcessById(pid))return p.ProcessName.Equals("CATStudio",StringComparison.OrdinalIgnoreCase)&&String.Equals(p.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase);}
+  try{using(Process p=Process.GetProcessById(pid))return p.ProcessName.Equals("CATStudio.bin",StringComparison.OrdinalIgnoreCase)&&String.Equals(p.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase);}
   catch{return false;}
  }
  readonly CatHealth health=new CatHealth();
  bool Alive(){
-  foreach(Process p in Process.GetProcessesByName("CATStudio"))using(p){
+  foreach(Process p in Process.GetProcessesByName("CATStudio.bin"))using(p){
    if(!IsCat(p.Id))continue;
    try{health.Observe(p);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
    return true;
@@ -353,7 +353,7 @@ class Tips:Form {
  [STAThread]static int Main(string[] args){
   SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
   try{
-   if(args.Length==1&&args[0]=="--tools"){Application.Run(new LogDesk(true));return 0;}
+
    Read();
    if(args.Length>0&&args[0]=="--check"){
     LogDesk.Check();

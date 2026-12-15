@@ -61,9 +61,9 @@ partial class LogDesk {
    return col<0?"":grid.GetItem(row,col).Current.Name??"";
   }
   static IntPtr FindList(out string[] headers){
-   string target=Path.GetFullPath(Path.Combine(home,@"..\Exec\CATStudio.exe"));
+   string target=Path.GetFullPath(Path.Combine(home,@"..\Exec\CATStudio.bin"));
    var candidates=new List<IntPtr>();bool running=false;
-   foreach(var p in Process.GetProcessesByName("CATStudio"))using(p){
+   foreach(var p in Process.GetProcessesByName("CATStudio.bin"))using(p){
     IntPtr root;
     try{
      if(!String.Equals(p.MainModule.FileName,target,StringComparison.OrdinalIgnoreCase))continue;

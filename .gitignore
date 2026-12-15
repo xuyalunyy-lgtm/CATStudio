@@ -11,6 +11,7 @@
 /CAT_Daily/LogDesk.settings
 /CAT_Daily/AT/Favorites.tsv
 /Exec/*
+!/Exec/CATStudio.exe
 !/Exec/Config/
 !/Exec/setting/
 !/Exec/Filter Files/
