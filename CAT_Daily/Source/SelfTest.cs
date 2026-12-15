@@ -34,7 +34,13 @@ partial class LogDesk {
    w.FocusRow(0);w.ContextRows();if(w.spans.Count!=7||w.Current()!=0)throw new Exception("context");
    w.exclude.Text="APP";w.RefreshRows();if(w.spans.Count!=4)throw new Exception("exclude");
    w.ResetFilters();w.RefreshRows();
-   w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.FocusRow(0);if(w.detail.Text!=w.all[0].body||!w.detail.Visible)throw new Exception("detail");
+   w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.timeline.PerformClick();
+   if(w.events.Count!=3)throw new Exception("timeline");
+   w.search.Text="panic";w.RefreshRows();w.LocateIssue(0);
+   if(w.events.Count!=1||w.Current()!=5)throw new Exception("filtered timeline");
+   w.ContextRows();if(w.Current()!=5||w.spans.Count!=7)throw new Exception("issue context");
+   w.ReturnView();if(w.search.Text!="panic"||w.Current()!=5||w.spans.Count!=1)throw new Exception("return");
+   w.ResetFilters();w.RefreshRows();w.FocusRow(0);if(w.detail.Text!=w.all[0].body||!w.detail.Visible)throw new Exception("detail");
    w.details.PerformClick();if(w.detail.Visible)throw new Exception("collapse");w.details.PerformClick();w.PerformLayout();w.Refresh();using(var bmp=new Bitmap(w.Width,w.Height)){w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskQA.png"));
     w.dark=true;w.PaintTheme();w.Refresh();w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskDarkQA.png"));}
   }

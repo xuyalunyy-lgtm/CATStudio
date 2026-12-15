@@ -38,6 +38,12 @@ partial class LogDesk{
     long filter=TimeIt(()=>{for(int j=0;j<4;j++){w.search.Text="failed";w.RefreshRows();if(w.spans.Count!=size/10)throw new Exception("filter");w.search.Clear();w.RefreshRows();}});
     long scroll=TimeIt(()=>{for(int j=0;j<50;j++){w.grid.FirstDisplayedScrollingRowIndex=j*250;w.grid.Update();}});
     long refresh=TimeIt(()=>{for(int j=0;j<5;j++)w.RefreshRows();});
+    long timeline=TimeIt(()=>{w.timeline.PerformClick();w.eventsGrid.Update();});
+    if(w.events.Count!=size/10)throw new Exception("timeline count");
+    w.LocateIssue(w.events.Count-1);
+    if(w.Current()!=size-10)throw new Exception("timeline jump");
+    Console.WriteLine("timeline "+w.events.Count+" issues "+timeline+"ms");
+    w.timeline.PerformClick();
     File.AppendAllText(file,"APP 追加\n");
     long add=TimeIt(()=>w.ReadTest(file,true));
     if(w.all.Count!=size+1||w.all[size].body!="APP 追加")throw new Exception(w.status.Text);

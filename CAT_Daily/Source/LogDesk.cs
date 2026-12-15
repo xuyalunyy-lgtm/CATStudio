@@ -38,11 +38,11 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v2.3";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v2.4";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
-  SetupSync();SetupDetails();
+  SetupSync();SetupDetails();SetupTimeline();
   SetupWindow();
   RefreshRows();
  }
@@ -90,6 +90,7 @@ partial class LogDesk:Form {
   foreach(string title in new[]{"序号","设备时间","日志正文","电脑时间"}){
    int i=grid.Columns.Add("col"+grid.Columns.Count,title);var c=grid.Columns[i];c.SortMode=DataGridViewColumnSortMode.NotSortable;c.Width=new[]{90,155,420,208}[i];
   }
+  grid.Columns[2].MinimumWidth=180;
   grid.Columns[2].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;
   grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first>=all.Count)return;var r=all[g.first];
    e.Value=e.ColumnIndex==0?(marks.Count!=0&&marks.Contains(g.first)?"★ "+r.no:r.no):e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:g.first==g.last?r.body:"×"+(g.last-g.first+1)+"   "+r.body;};
@@ -104,18 +105,20 @@ partial class LogDesk:Form {
    e.CellStyle.ForeColor=level==2?Color.DarkRed:level==1?Color.SaddleBrown:Color.FromArgb(31,49,60);};
   grid.SelectionChanged+=delegate{if(!changing&&grid.Rows.GetRowCount(DataGridViewElementStates.Selected)==2)Measure();};
   grid.CellDoubleClick+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first!=g.last){fold.Checked=false;RefreshRows();FocusRow(spans.FindIndex(z=>z.first==g.first));}else Copy(all[g.first].body);};
-  var menu=new ContextMenuStrip();menu.Items.Add("复制正文",null,delegate{CopyBody();});menu.Items.Add("计算时间差",null,delegate{Measure();});menu.Items.Add("下一条异常",null,delegate{Jump(1);});menu.Items.Add("切换书签   Ctrl+B",null,delegate{ToggleMark();});menu.Items.Add("查看上下文",null,delegate{ContextRows();});grid.ContextMenuStrip=menu;
+  var menu=new ContextMenuStrip();menu.Items.Add("复制正文",null,delegate{CopyBody();});menu.Items.Add("计算时间差",null,delegate{Measure();});menu.Items.Add("下一条异常",null,delegate{Jump(1);});menu.Items.Add("切换书签   Ctrl+B",null,delegate{ToggleMark();});menu.Items.Add("查看上下文",null,delegate{ContextRows();});menu.Items.Add("返回筛选结果    Alt+←",null,delegate{ReturnView();});grid.ContextMenuStrip=menu;
   grid.CellMouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right&&e.RowIndex>=0&&!grid.Rows[e.RowIndex].Selected)FocusRow(e.RowIndex);};
  }
 
  void SetupWindow(){
   empty.Dock=DockStyle.Fill;empty.TextAlign=ContentAlignment.MiddleCenter;empty.ForeColor=Color.FromArgb(25,97,110);empty.BackColor=Color.White;
   status.Dock=DockStyle.Bottom;status.Height=34;status.TextAlign=ContentAlignment.MiddleLeft;status.BackColor=Color.FromArgb(230,242,242);status.AutoEllipsis=true;
-  Controls.Add(empty);Controls.Add(grid);Controls.Add(detail);Controls.Add(filter);Controls.Add(main);Controls.Add(status);SetupAppearance();
+  Controls.Add(empty);Controls.Add(grid);Controls.Add(eventsGrid);Controls.Add(detail);Controls.Add(filter);Controls.Add(main);Controls.Add(status);SetupAppearance();
   AllowDrop=true;DragEnter+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
   DragDrop+=(s,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(f!=null&&f.Length==1)ReadFile(f[0]);else Tell("一次请拖入一个文本文件。");};
   KeyDown+=(s,e)=>{
    if(e.KeyCode==Keys.Escape&&(search.Focused||exclude.Focused)){ResetFilters();RefreshRows();grid.Focus();}
+   else if(e.Control&&e.KeyCode==Keys.T)timeline.PerformClick();
+   else if(e.Alt&&e.KeyCode==Keys.Left)ReturnView();
    else if(e.Control&&e.KeyCode==Keys.I)ImportPage();
    else if(e.Control&&e.KeyCode==Keys.B)ToggleMark();
    else if(e.Control&&e.KeyCode==Keys.F){search.Focus();search.SelectAll();}
@@ -143,7 +146,7 @@ partial class LogDesk:Form {
   catch(RegexMatchTimeoutException){problem="正则查找超时，请简化表达式。";}
   // 同样行数或小幅追加可复用虚拟表格，避免每次销毁整张表。
   if(grid.RowCount>next.Count||grid.RowCount>0&&grid.Rows.SharedRow(0).Height!=grid.RowTemplate.Height)grid.RowCount=0;
-  spans=next;
+  spans=next;UpdateTimeline();
   if(grid.RowCount!=spans.Count)grid.RowCount=spans.Count;
   if(grid.RowCount>0)grid.Invalidate();
   grid.ClearSelection();

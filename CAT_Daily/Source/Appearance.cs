@@ -95,6 +95,10 @@ partial class LogDesk {
    }
   }
   importButton.BackColor=Color.FromArgb(0,108,112);importButton.ForeColor=Color.White;
+  eventsGrid.BackgroundColor=eventsGrid.DefaultCellStyle.BackColor=dark?Night:Color.White;
+  eventsGrid.ColumnHeadersDefaultCellStyle.BackColor=dark?PanelColor:Color.FromArgb(230,242,242);
+  eventsGrid.ColumnHeadersDefaultCellStyle.ForeColor=fg;
+  eventsGrid.GridColor=dark?PanelColor:Color.FromArgb(221,231,234);
   detail.ForeColor=fg;detail.BackColor=dark?PanelColor:Color.FromArgb(243,248,249);
   grid.BackgroundColor=empty.BackColor=dark?Night:Color.White;
   status.BackColor=grid.ColumnHeadersDefaultCellStyle.BackColor=dark?PanelColor:Color.FromArgb(230,242,242);

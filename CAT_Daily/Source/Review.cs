@@ -31,7 +31,17 @@ partial class LogDesk {
  }
  void ContextRows(){
   int i=Current();if(i<0){Tell("请先选择日志。");return;}
+  if(sync.Checked)PauseSync();
+  int group=category,top=grid.FirstDisplayedScrollingRowIndex;
+  string query=search.Text,skip=exclude.Text;
+  bool marked=onlyMarks.Checked,quiet=business.Checked,merged=fold.Checked;
+  if(group!=0||query!=""||skip!=""||marked||quiet||merged)restoreView=delegate{
+   category=group;search.Text=query;exclude.Text=skip;onlyMarks.Checked=marked;business.Checked=quiet;fold.Checked=merged;
+   RefreshRows();FocusRow(spans.FindIndex(g=>g.first<=i&&i<=g.last));
+   if(grid.Visible&&top>=0&&top<spans.Count)grid.FirstDisplayedScrollingRowIndex=top;
+  };
   ResetFilters();fold.Checked=false;RefreshRows();FocusRow(spans.FindIndex(g=>g.first==i));
   if(grid.Visible&&Current()>=0)grid.FirstDisplayedScrollingRowIndex=Math.Max(0,grid.CurrentCell.RowIndex-5);
+  if(restoreView!=null)Tell("上下文    ·    Alt+← 返回筛选结果");
  }
 }

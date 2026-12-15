@@ -28,10 +28,12 @@ partial class LogDesk {
    if(!CanOpenText())return;
    PauseSync();
   }else if(loading)return;
+  bool following=update&&follow.Checked;
   readingText=loading=true;if(!update)Tell("正在读取 "+name+" …");
   var worker=new System.ComponentModel.BackgroundWorker();worker.DoWork+=(s,e)=>e.Result=run();
   worker.RunWorkerCompleted+=(s,e)=>{
    worker.Dispose();if(IsDisposed)return;readingText=loading=false;
+   if(following&&!follow.Checked)return;
    if(e.Error!=null){Tell(e.Error.Message);return;}
    if(success!=null)success();ApplyRows((List<Row>)e.Result,name,path,update);
   };worker.RunWorkerAsync();
