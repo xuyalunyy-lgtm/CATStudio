@@ -12,7 +12,7 @@ partial class LogDesk {
   public string no,ue,body,pc;
   public int kind,level;
  }
- class Span {
+ struct Span {
   public int first,last;
   public Span(int i){first=last=i;}
  }
@@ -36,20 +36,32 @@ partial class LogDesk {
   r.level=error.IsMatch(r.body)?2:warn.IsMatch(r.body)?1:0;
   for(int j=0;j<cats.Length;j++)if(cats[j].IsMatch(r.body))r.kind|=1<<j;
  }
- static List<Row> Parse(string text,bool csv){
+ // 普通日志逐行处理；CSV 仍用 TextFieldParser 处理转义与跨行字段。
+ static IEnumerable<string[]> Fields(StringReader reader,string first,bool csv,bool tabs){
+  if(!csv){
+   for(string line=first;line!=null;line=reader.ReadLine()){
+    if(tabs&&String.IsNullOrWhiteSpace(line))continue;
+    yield return tabs?line.Split('\t'):new[]{line};
+   }
+   yield break;
+  }
+  using(var parser=new TextFieldParser(new StringReader(first+"\n"+reader.ReadToEnd()))){
+   parser.SetDelimiters(",");parser.HasFieldsEnclosedInQuotes=true;parser.TrimWhiteSpace=false;
+   while(!parser.EndOfData)yield return parser.ReadFields();
+  }
+ }
+ static List<Row> Parse(string text,bool csv,List<Row> previous=null){
   if(text.Length>16000000)throw new Exception("单次最多处理 1600 万字符，请分段复制。");
-  var list=new List<Row>();string line;int index=-1,ue=-1,data=-1,pc=-1;
+  var list=new List<Row>(previous==null?0:previous.Count+Math.Min(256,150000-previous.Count));string line;int index=-1,ue=-1,data=-1,pc=-1;
   using(var sr=new StringReader(text.TrimStart('\uFEFF','\r','\n'))){
    line=sr.ReadLine()??"";
    if(line.StartsWith("sep=",StringComparison.OrdinalIgnoreCase))line=sr.ReadLine()??"";
+   if(line.Length==0&&sr.Peek()<0)throw new Exception("未找到可显示的日志。");
    bool tabs=line.Contains("\t");
    csv=!tabs&&(csv||Regex.IsMatch(line,@"(?i)(^|,)\s*""?(data|消息内容|正文|日志正文)""?\s*(,|$)"));
    string sep=tabs?"\t":",";
-   using(var parser=new TextFieldParser(new StringReader(line+"\n"+sr.ReadToEnd()))){
-    parser.SetDelimiters(sep);parser.HasFieldsEnclosedInQuotes=csv;parser.TrimWhiteSpace=false;
-    bool first=true;
-    while(!parser.EndOfData){
-     string[] f=csv||tabs?parser.ReadFields():new[]{parser.ReadLine()};
+   bool first=true;
+   foreach(string[] f in Fields(sr,line,csv,tabs)){
      if(f==null||f.Length==0||f[0]==null)continue;
      if(first&&f.Length>1){
       first=false;data=Column(f,"data|message|content|日志正文|正文|数据|日志内容|消息内容|信息内容");
@@ -57,7 +69,12 @@ partial class LogDesk {
      }
      first=false;
      if(list.Count>=150000)throw new Exception("一次最多载入 15 万行，请分段分析。");
-     Row r=new Row{no=(list.Count+1).ToString(),pc="",ue="",body=String.Join(sep,f)};
+     Row old=previous!=null&&list.Count<previous.Count?previous[list.Count]:null;
+     // 逐行核对原文，截断、轮转及原地改写都不会沿用错误的记录。
+     if(!csv&&!tabs&&old!=null&&old.body==f[0]&&old.ue==""&&old.pc==""&&old.no==(list.Count+1).ToString()){
+      list.Add(old);continue;
+     }
+     Row r=new Row{no=(list.Count+1).ToString(),pc="",ue="",body=f[0]};
      if(data>=0){
       if(data>=f.Length)throw new Exception("第 "+(list.Count+1)+" 条缺少正文列，请检查分隔符。");
       r.body=f[data];r.ue=Field(f,ue);r.pc=Field(f,pc);if(Field(f,index)!="")r.no=Field(f,index);
@@ -65,15 +82,19 @@ partial class LogDesk {
       r.no=Field(f,0);r.ue=Field(f,1);r.body=f[2];
       for(int j=3;j<f.Length;j++)if(stamp.IsMatch(Field(f,j))){r.pc=Field(f,j);break;}
      }else{
+      if(f.Length>1)r.body=String.Join(sep,f);
       var m=prefix.Match(r.body);
       if(m.Success){if(m.Groups[1].Success)r.no=m.Groups[1].Value;
        r.ue=m.Groups[2].Value;r.body=m.Groups[3].Value;
        var end=suffix.Match(r.body);if(end.Success){r.pc=end.Groups[1].Value;r.body=r.body.Substring(0,end.Index);}
       }
      }
-     Classify(r);
+     Row same=old!=null&&old.body==r.body?old:list.Count>0?list[list.Count-1]:null;
+     if(same!=null&&same.body==r.body){
+      if(same.no==r.no&&same.ue==r.ue&&same.pc==r.pc){list.Add(same);continue;}
+      r.body=same.body;r.kind=same.kind;r.level=same.level;
+     }else Classify(r);
      list.Add(r);
-    }
    }
   }
   if(list.Count==0)throw new Exception("未找到可显示的日志。");return list;
@@ -101,15 +122,26 @@ partial class LogDesk {
   return ms.ToString("0.###")+" ms";
  }
  static List<Span> Group(List<Row> all,int category,string search,bool fold,string skip="",HashSet<int> marked=null,bool only=false){
-  var result=new List<Span>();Span prev=null;
+  bool filtered=category!=0||search.Length!=0||skip.Length!=0||only||fold;
+  var result=new List<Span>(filtered?Math.Min(all.Count,1024):all.Count);
+  if(!filtered){
+   for(int i=0;i<all.Count;i++)result.Add(new Span(i));
+   return result;
+  }
   for(int i=0;i<all.Count;i++){
    Row r=all[i];
    if(skip.Length>0&&r.body.IndexOf(skip,StringComparison.OrdinalIgnoreCase)>=0)continue;
    if(only&&!marked.Contains(i))continue;
    if(category==6?r.level==0:category>0&&(r.kind&(1<<(category-1)))==0)continue;
    if(search!=""&&r.body.IndexOf(search,StringComparison.OrdinalIgnoreCase)<0)continue;
-   if(fold&&(marked==null||(!marked.Contains(i)&&!marked.Contains(i-1)))&&prev!=null&&prev.last==i-1&&r.body==all[prev.last].body){prev.last=i;continue;}
-   result.Add(prev=new Span(i));
+   if(fold&&result.Count!=0&&(marked==null||(!marked.Contains(i)&&!marked.Contains(i-1)))){
+    int k=result.Count-1;
+    Span prev=result[k];
+    if(prev.last==i-1&&r.body==all[prev.last].body){
+     prev.last=i;result[k]=prev;continue;
+    }
+   }
+   result.Add(new Span(i));
   }
   return result;
  }

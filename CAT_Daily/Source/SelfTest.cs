@@ -12,6 +12,12 @@ partial class LogDesk {
   if(Delta(data[0].ue,data[1].ue)!=(100.001m).ToString()+" ms"||Delta(data[0].pc,data[1].pc)!="100 ms"||Delta("12:34:55","12:34:56")!="1000 ms")throw new Exception("time");
   if(Parse("序号,设备时间,日志正文,电脑时间\n1,10:00:00,\"你好,世界\",12:00:00",true)[0].body!="你好,世界")throw new Exception("csv");
   if(Parse("1  111:45.214.019  日志正文  26-12-14 18:31:41.574",false)[0].body!="日志正文")throw new Exception("space");
+  var tab=Parse("Index\tData\tUE Time Stamp\n1\tOK\t12:12:12\n2\tERR\t12:12:13",false);
+  var next=Parse("Index\tData\tUE Time Stamp\n1\tOK\t12:12:12\n2\tERR\t12:12:15",false,tab);
+  if(tab[0]!=next[0]||tab[1]==next[1]||next[1].ue!="12:12:15"||next[1].level!=2)throw new Exception("tsv reuse");
+  var repeated=Parse("OK\nOK\nOK\nWARN\nWARN",false);
+  var parts=Group(repeated,0,"",true);
+  if(parts.Count!=2||parts[0].last!=2||parts[1].last!=4)throw new Exception("fold range");
   testing=true;using(var w=new LogDesk()){CheckAppearance(w);
    CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");

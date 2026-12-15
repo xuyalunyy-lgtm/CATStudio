@@ -1,0 +1,65 @@
+﻿# 同一台电脑上运行三次，比较中位数。managed 为加载前后托管堆差值，不包含原生窗口和进程本身。
+$ErrorActionPreference='Stop'
+$out=Join-Path $env:TEMP ("catbench_"+[Guid]::NewGuid())
+New-Item -ItemType Directory $out | Out-Null
+try{
+@'
+using System;
+using System.Diagnostics;
+using System.Text;
+using System.IO;
+using System.Windows.Forms;
+using System.Drawing;
+using System.Threading;
+partial class LogDesk{
+ static long TimeIt(Action action){
+  var sw=Stopwatch.StartNew();action();return sw.ElapsedMilliseconds;
+ }
+ void ReadTest(string file,bool update){
+  ReadFile(file,update);
+  var sw=Stopwatch.StartNew();
+  while(loading&&sw.ElapsedMilliseconds<45000){Application.DoEvents();Thread.Sleep(1);}
+  if(loading)throw new Exception("timeout");
+ }
+ public static void MeasureLog(int size){
+  testing=true;
+  var file=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".log");
+  try{
+   using(var writer=new StreamWriter(file,false,new UTF8Encoding(false))){
+    for(int i=0;i<size;i++)writer.WriteLine((i%10==0?"APP TLS failed ":"APP LTE TIMER log message: 04 8A AF 09 00 00 00 00 01 ")+i);
+   }
+   Parse("APP test\n12:20:22 APP",false);
+   using(var w=new LogDesk()){
+    w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);Exception err=null;w.Shown+=delegate{w.BeginInvoke(new Action(delegate{try{
+    long before=GC.GetTotalMemory(true);
+    long read=TimeIt(()=>w.ReadTest(file,false));
+    if(w.all.Count!=size)throw new Exception(w.status.Text);
+    long bytes=GC.GetTotalMemory(true)-before;
+    long filter=TimeIt(()=>{for(int j=0;j<4;j++){w.search.Text="failed";w.RefreshRows();if(w.spans.Count!=size/10)throw new Exception("filter");w.search.Clear();w.RefreshRows();}});
+    long scroll=TimeIt(()=>{for(int j=0;j<50;j++){w.grid.FirstDisplayedScrollingRowIndex=j*250;w.grid.Update();}});
+    long refresh=TimeIt(()=>{for(int j=0;j<5;j++)w.RefreshRows();});
+    File.AppendAllText(file,"APP 追加\n");
+    long add=TimeIt(()=>w.ReadTest(file,true));
+    if(w.all.Count!=size+1||w.all[size].body!="APP 追加")throw new Exception(w.status.Text);
+    Console.WriteLine("n={0} open={1}ms filter8={2}ms scroll50={3}ms refresh5={4}ms append={5}ms managed={6}KiB",size,read,filter,scroll,refresh,add,bytes/1024);
+    }catch(Exception e){err=e;}finally{w.Close();}}));};Application.Run(w);if(err!=null)throw err;
+   }
+  }finally{File.Delete(file);}
+ }
+}
+class Perf{
+ [STAThread]static int Main(){try{Application.EnableVisualStyles();LogDesk.MeasureLog(30000);return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
+}
+'@ | Set-Content "$out/Bench.cs" -Encoding UTF8
+$net="$env:WINDIR\Microsoft.NET\Framework\v4.0.30319"
+$extra=(Get-ChildItem "$PSScriptRoot/../CAT_Daily/Source/*.cs" -Exclude Launcher.cs,DeskEntry.cs | Select-Object -ExpandProperty FullName)
+& "$net\csc.exe" /nologo /optimize+ /codepage:65001 "/lib:$net\WPF" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll,Accessibility.dll,Microsoft.VisualBasic.dll "/out:$out\Perf.exe" "$out\Bench.cs" /main:Perf $extra
+if($LASTEXITCODE){throw 'compile'}
+1..3 | ForEach-Object { & "$out\Perf.exe"; if($LASTEXITCODE){throw 'benchmark'} }
+ }finally{
+  foreach($item in 'Bench.cs','Perf.exe'){
+   $path=Join-Path $out $item
+   if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path}
+  }
+  if(!(Get-ChildItem -LiteralPath $out -Force)){Remove-Item -LiteralPath $out}
+ }

@@ -304,12 +304,14 @@ class Tips:Form {
   if((now-check).TotalSeconds>2){check=now;ignored=0;if(Alive())seen=true;else if(seen||(now-started).TotalSeconds>25){Application.ExitThread();return;}}
   Point p=Cursor.Position;IntPtr w=WindowFromPoint(p);int id=Pid(w);
   if(paused||id!=Pid(GetForegroundWindow())||id==0||Control.MouseButtons!=MouseButtons.None){
-   Hide();done=false;since=now;return;
+   if(clock.Interval!=350)clock.Interval=350;
+   if(Visible)Hide();done=false;since=now;return;
   }
   if(id!=active){
-   if(id==ignored||!IsCat(id)){ignored=id;Hide();done=false;return;}
+   if(id==ignored||!IsCat(id)){ignored=id;if(clock.Interval!=350)clock.Interval=350;if(Visible)Hide();done=false;return;}
    active=id;
   }
+  if(clock.Interval!=65)clock.Interval=65;
   Rectangle fastBox;var fast=Graph(p,w,out fastBox);
   if(fast!=null){
    if(prev==w&&lastBox==fastBox&&lastTitle==fast.Title&&Visible)return;

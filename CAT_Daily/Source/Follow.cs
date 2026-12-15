@@ -22,7 +22,7 @@ partial class LogDesk {
   Disposed+=delegate{poll.Dispose();};
  }
  void CheckFile(){
-  if(loading||currentFile==null||!follow.Checked||!Visible)return;
+  if(loading||currentFile==null||!follow.Checked||!Visible||WindowState==FormWindowState.Minimized)return;
   try{
    var info=new FileInfo(currentFile);
    if(!info.Exists){Tell("等待文件重新出现…");return;}
@@ -48,20 +48,21 @@ partial class LogDesk {
  void ReadFile(string path,bool update=false){
   if(loading)return;
   long stamp=0,size=0;
+  var previous=update?all:null;
   LoadRows(delegate{
    var info=new FileInfo(path);stamp=info.LastWriteTimeUtc.Ticks;size=info.Length;
-   return ReadText(path);
+   return ReadText(path,previous);
   },Path.GetFileName(path),path,update,delegate{lastWrite=stamp;lastLength=size;});
  }
  void ApplyRows(List<Row> next,string name,string path,bool update){
-  changing=true;grid.RowCount=0;
+  changing=true;
   if(update){
    marks.RemoveWhere(i=>i>=next.Count||next[i].no!=all[i].no||next[i].body!=all[i].body||next[i].ue!=all[i].ue||next[i].pc!=all[i].pc);
   }else{
    poll.Stop();follow.Checked=false;marks.Clear();ResetFilters();
   }
   all=next;source=name;currentFile=path;RefreshRows();
-  if(!update)grid.Focus();
+  if(!update){if(grid.Visible&&spans.Count>0)grid.FirstDisplayedScrollingRowIndex=0;grid.Focus();}
   else if(follow.Checked&&spans.Count>0&&grid.Visible)grid.FirstDisplayedScrollingRowIndex=spans.Count-1;
  }
  static void CheckFollow(LogDesk w){
@@ -70,10 +71,13 @@ partial class LogDesk {
    using(var writer=new StreamWriter(path,false,new UTF8Encoding(false))){
     writer.WriteLine("APP 第一行");writer.Flush();
     w.ApplyRows(ReadText(path),"test",path,false);w.FocusRow(0);w.ToggleMark();w.search.Text="APP";
-    writer.WriteLine("APP 第二行");writer.Flush();w.ApplyRows(ReadText(path),"test",path,true);
-    if(w.spans.Count!=2||!w.marks.Contains(0)||w.search.Text!="APP")throw new Exception("follow");
+    var original=w.all[0];writer.WriteLine("APP 第二行");writer.Flush();w.ApplyRows(ReadText(path,w.all),"test",path,true);
+    if(w.all[0]!=original||w.spans.Count!=2||!w.marks.Contains(0)||w.search.Text!="APP")throw new Exception("follow");
    }
-   File.WriteAllText(path,"reset");w.ApplyRows(ReadText(path),"test",path,true);
+   File.WriteAllText(path,"APP 改写 ERROR\nAPP 第二行\n");
+   w.ApplyRows(ReadText(path,w.all),"test",path,true);
+   if(w.marks.Count!=0||w.all[0].level!=2||w.spans.Count!=2)throw new Exception("rewrite");
+   File.WriteAllText(path,"reset");w.ApplyRows(ReadText(path,w.all),"test",path,true);
    if(w.marks.Count!=0||w.spans.Count!=0)throw new Exception("truncate");
   }finally{File.Delete(path);}
  }

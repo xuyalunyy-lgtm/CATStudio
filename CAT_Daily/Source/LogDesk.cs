@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 
 partial class LogDesk:Form {
  List<Row> all=new List<Row>();List<Span> spans=new List<Span>();
+ bool highlight;
  DataGridView grid=new DataGridView();Label status=new Label(),empty=new Label();
  ToolStrip main=new ToolStrip(),filter=new ToolStrip();
  ToolStripTextBox search=new ToolStripTextBox();ToolStripButton fold;List<ToolStripButton> groups=new List<ToolStripButton>();
@@ -37,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v1.6";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v1.7";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -70,7 +71,7 @@ partial class LogDesk:Form {
   filter.Items.Add(new ToolStripSeparator());
   fold=Btn(filter,"合并重复","只合并相邻且正文完全相同的记录",delegate{RefreshRows();});fold.CheckOnClick=true;
   filter.Items.Add(new ToolStripLabel("   查找 "));search.AutoSize=false;search.Width=130;filter.Items.Add(search);
-  var delay=new Timer{Interval=220};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};filterDelay=delay;Disposed+=delegate{delay.Dispose();};
+  var delay=new Timer{Interval=130};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};filterDelay=delay;Disposed+=delegate{delay.Dispose();};
   SetupReview(delay);
   Btn(filter,"清空筛选","恢复全部分类，清空搜索、屏蔽和书签筛选",delegate{ResetFilters();RefreshRows();});
  }
@@ -78,23 +79,23 @@ partial class LogDesk:Form {
  void SetupGrid(){
   grid.Dock=DockStyle.Fill;grid.ReadOnly=true;grid.VirtualMode=true;grid.AllowUserToAddRows=false;grid.AllowUserToDeleteRows=false;
   grid.RowHeadersVisible=false;grid.SelectionMode=DataGridViewSelectionMode.FullRowSelect;grid.MultiSelect=true;grid.BackgroundColor=Color.White;
-  grid.BorderStyle=BorderStyle.None;grid.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;grid.GridColor=Color.FromArgb(231,237,240);grid.RowTemplate.Height=28;
+  grid.BorderStyle=BorderStyle.None;grid.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;grid.GridColor=Color.FromArgb(231,237,240);grid.AllowUserToResizeRows=false;grid.RowTemplate.Height=28;
   grid.EnableHeadersVisualStyles=false;grid.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(232,242,244);grid.ColumnHeadersHeight=32;
   grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(20,100,116);
   foreach(string title in new[]{"序号","设备时间","日志正文","电脑时间"}){
    int i=grid.Columns.Add("col"+grid.Columns.Count,title);var c=grid.Columns[i];c.SortMode=DataGridViewColumnSortMode.NotSortable;c.Width=new[]{90,155,420,208}[i];
   }
   grid.Columns[2].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;
-  grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];var r=all[g.first];
-   e.Value=e.ColumnIndex==0?(marks.Contains(g.first)?"★ ":"")+r.no:e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:(g.first==g.last?"":"×"+(g.last-g.first+1)+"   ")+r.body;};
-  grid.CellFormatting+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;int level=all[spans[e.RowIndex].first].level;
+  grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first>=all.Count)return;var r=all[g.first];
+   e.Value=e.ColumnIndex==0?(marks.Count!=0&&marks.Contains(g.first)?"★ "+r.no:r.no):e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:g.first==g.last?r.body:"×"+(g.last-g.first+1)+"   "+r.body;};
+  grid.CellFormatting+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count||spans[e.RowIndex].first>=all.Count)return;int level=all[spans[e.RowIndex].first].level;
    if(dark){
-    e.CellStyle.BackColor=level==2?Color.FromArgb(81,38,48):level==1?Color.FromArgb(73,54,28):search.Text.Trim().Length>0?Color.FromArgb(19,69,78):Night;
+    e.CellStyle.BackColor=level==2?Color.FromArgb(81,38,48):level==1?Color.FromArgb(73,54,28):highlight?Color.FromArgb(19,69,78):Night;
     e.CellStyle.ForeColor=level==2?Color.LightPink:level==1?Color.Wheat:Color.WhiteSmoke;return;
    }
-   e.CellStyle.BackColor=level==2?Color.MistyRose:level==1?Color.Cornsilk:search.Text.Trim().Length>0?Color.LightCyan:Color.White;
+   e.CellStyle.BackColor=level==2?Color.MistyRose:level==1?Color.Cornsilk:highlight?Color.LightCyan:Color.White;
    e.CellStyle.ForeColor=level==2?Color.DarkRed:level==1?Color.SaddleBrown:Color.FromArgb(31,49,60);};
-  grid.SelectionChanged+=delegate{if(!changing&&grid.SelectedRows.Count==2)Measure();};
+  grid.SelectionChanged+=delegate{if(!changing&&grid.Rows.GetRowCount(DataGridViewElementStates.Selected)==2)Measure();};
   grid.CellDoubleClick+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first!=g.last){fold.Checked=false;RefreshRows();FocusRow(spans.FindIndex(z=>z.first==g.first));}else Copy(all[g.first].body);};
   var menu=new ContextMenuStrip();menu.Items.Add("复制正文",null,delegate{CopyBody();});menu.Items.Add("计算时间差",null,delegate{Measure();});menu.Items.Add("下一条异常",null,delegate{Jump(1);});menu.Items.Add("切换书签   Ctrl+B",null,delegate{ToggleMark();});menu.Items.Add("查看上下文",null,delegate{ContextRows();});grid.ContextMenuStrip=menu;
   grid.CellMouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right&&e.RowIndex>=0&&!grid.Rows[e.RowIndex].Selected)FocusRow(e.RowIndex);};
@@ -127,7 +128,15 @@ partial class LogDesk:Form {
   filterDelay.Stop();
   changing=true;
   UpdateGroups();
-  grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
+  string query=search.Text.Trim();
+  highlight=query.Length!=0;
+  var next=Group(all,category,query,fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);
+  // 同样行数或小幅追加可复用虚拟表格，避免每次销毁整张表。
+  if(grid.RowCount>next.Count||grid.RowCount>0&&grid.Rows.SharedRow(0).Height!=grid.RowTemplate.Height)grid.RowCount=0;
+  spans=next;
+  if(grid.RowCount!=spans.Count)grid.RowCount=spans.Count;
+  if(grid.RowCount>0)grid.Invalidate();
+  grid.ClearSelection();
   empty.Visible=spans.Count==0;
   empty.Text=all.Count==0?"导入当前页    Ctrl + I      ·      粘贴日志    Ctrl + V      ·      打开文件    Ctrl + O":"没有匹配的日志，点击「清空筛选」恢复全部记录";
   changing=false;
