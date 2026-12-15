@@ -16,12 +16,13 @@ class Launcher {
   return false;
  }
  static void Launch(string path,string ready=""){
-  if(Running(path))return;
+  // 独立日志窗口和托盘服务共用 CAT-Tips.exe，由服务自身的互斥量判断重复启动。
+  if(ready.Length==0&&Running(path))return;
   if(!File.Exists(path))throw new FileNotFoundException("找不到 "+path);
   using(Process p=Process.Start(new ProcessStartInfo(path){Arguments=ready,UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)})){
    if(p==null)throw new Exception("无法启动 "+path);
    if(ready.Length>0)using(var e=EventWaitHandle.OpenExisting(ready)){
-    if(!e.WaitOne(7000)||p.HasExited)throw new Exception("等待中文提示就绪超时或程序已退出。");
+    if(!e.WaitOne(7000))throw new Exception("等待中文提示就绪超时或程序已退出。");
    }
   }
  }

@@ -163,7 +163,37 @@ class Tips:Form {
  }
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A0;return c;}}
- LogDesk desk;bool registered;IntPtr hotWindow;int hotPid;
+ LogDesk desk;
+ // 使用独立的消息窗口，提示卡片隐藏和重建时不影响快捷键。
+ sealed class WakeWindow:NativeWindow,IDisposable {
+  readonly Action wake;
+  public int Id {get;private set;}
+  public WakeWindow(Action action){
+   wake=action;
+   CreateHandle(new CreateParams{Parent=new IntPtr(-3),Caption="CATStudio.LogDesk.Wake"});
+  }
+  public int Bind(){
+   if(Id==402)return 0;
+   if(RegisterHotKey(Handle,402,0x4006,0x4c)){
+    if(Id==403)UnregisterHotKey(Handle,403);
+    Id=402;return 0;
+   }
+   int error=Marshal.GetLastWin32Error();
+   if(Id==0&&RegisterHotKey(Handle,403,0x4003,0x4c))Id=403;
+   return error;
+  }
+  public void Release(){if(Id!=0)UnregisterHotKey(Handle,Id);Id=0;}
+  public void Dispose(){Release();DestroyHandle();}
+  protected override void WndProc(ref Message m){
+   if(m.Msg==0x312&&Id!=0&&m.WParam.ToInt32()==Id){wake();return;}
+   base.WndProc(ref m);
+  }
+ }
+ WakeWindow wakeWindow;
+ ToolStripMenuItem openItem;
+ bool enabledKey=true;
+ string lastKey;
+
  [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint vk);
  [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
  void Tools(){
@@ -171,42 +201,26 @@ class Tips:Form {
   if(desk==null||desk.IsDisposed)desk=new LogDesk();
   if(!desk.Visible)desk.Show();
   if(desk.WindowState==FormWindowState.Minimized)desk.WindowState=FormWindowState.Normal;
-  desk.Activate();Status("LogDesk opened");
+  if(!Screen.AllScreens.Any(s=>s.WorkingArea.IntersectsWith(desk.Bounds))){
+   var area=Screen.FromPoint(Cursor.Position).WorkingArea;
+   desk.Location=new Point(area.Left+20,area.Top+20);
+  }
+  desk.BringToFront();desk.Activate();Status("LogDesk opened");
  }
  DateTime retry=DateTime.MinValue;
- bool notified,reported;
- protected override void OnHandleDestroyed(EventArgs e){
-  registered=false;hotWindow=IntPtr.Zero;hotPid=0;retry=DateTime.MinValue;
-  base.OnHandleDestroyed(e);
- }
- static bool IsViewer(int pid){
-  if(IsCat(pid))return true;
-  try{using(var p=Process.GetProcessById(pid)){
-   string name=p.ProcessName;
-   return (name.Equals("MiniViewer",StringComparison.OrdinalIgnoreCase)||name.Equals("LogViewer",StringComparison.OrdinalIgnoreCase))
-     &&String.Equals(Path.GetDirectoryName(p.MainModule.FileName),Path.GetDirectoryName(exe),StringComparison.OrdinalIgnoreCase);
-  }}catch{return false;}
- }
  void Shortcuts(){
-  IntPtr win=GetForegroundWindow();int pid=Pid(win);
-  if(hotWindow==win&&hotPid==pid&&(registered||DateTime.UtcNow<retry))return;
-  hotWindow=win;hotPid=pid;retry=DateTime.UtcNow.AddSeconds(1);
-  if(!IsViewer(pid)){
-   if(registered){UnregisterHotKey(Handle,402);registered=false;}
-   return;
-  }
-  if(registered)return;
-  registered=RegisterHotKey(Handle,402,0x4006,0x4c);
-  int err=Marshal.GetLastWin32Error();
-  if(registered){
-   if(!reported||notified)Status("Ctrl+Shift+L registered");
-   reported=true;notified=false;tray.Text="CATStudio  ·  Ctrl+Shift+L 打开日志助手";
-  }else if(!notified){
-   notified=true;Status("Ctrl+Shift+L error "+err);
-   tray.Text="快捷键不可用，双击打开日志助手";
-   tray.ShowBalloonTip(4000,"CATStudio 日志助手",err==1409?"Ctrl+Shift+L 已被占用。双击托盘图标可打开日志助手。":"快捷键暂不可用，正在重试。双击托盘图标可打开日志助手。",ToolTipIcon.Info);
-  }
- } protected override void WndProc(ref Message m){if(m.Msg==0x312&&m.WParam.ToInt32()==402){if(IsViewer(Pid(GetForegroundWindow())))Tools();return;}if(m.Msg==0x84){m.Result=new IntPtr(-1);return;}base.WndProc(ref m);}
+  if(!enabledKey||wakeWindow.Id==402||DateTime.UtcNow<retry)return;
+  retry=DateTime.UtcNow.AddSeconds(3);
+  int error=wakeWindow.Bind();
+  string key=wakeWindow.Id==402?"Ctrl+Shift+L":wakeWindow.Id==403?"Ctrl+Alt+L":"";
+  if(lastKey==key)return;
+  lastKey=key;openItem.Text="日志助手    "+key;
+  tray.Text=key==""?"快捷键不可用，双击打开日志助手":"CATStudio  ·  "+key+" 打开日志助手";
+  Status(key+" registered; primary result="+error);
+  if(error!=0)tray.ShowBalloonTip(4000,"CATStudio 日志助手",
+   "Ctrl+Shift+L 暂不可用，"+(key==""?"双击托盘图标打开助手。":"请按 "+key+" 打开助手。"),ToolTipIcon.Info);
+ }
+ protected override void WndProc(ref Message m){if(m.Msg==0x84){m.Result=new IntPtr(-1);return;}base.WndProc(ref m);}
  Hint hint;Font strong;float scale;int pad;NotifyIcon tray;System.Windows.Forms.Timer clock;
  Point last;DateTime since=DateTime.UtcNow,started=DateTime.UtcNow,check=DateTime.MinValue;bool done,paused,busy,seen;
  Rectangle lastBox;string lastTitle="";int ignored;bool verified;int active;IntPtr prev;
@@ -216,13 +230,21 @@ class Tips:Form {
   pad=(int)(13*scale);Font=new Font("Microsoft YaHei UI",10);strong=new Font(Font.FontFamily,11,FontStyle.Bold);
   if(demo)return;
   tray=new NotifyIcon();tray.Icon=SystemIcons.Information;tray.Text="CATStudio  ·  双击打开日志助手";var cm=new ContextMenuStrip();
-  tray.DoubleClick+=delegate{Tools();};cm.Items.Add("日志助手    Ctrl+Shift+L",null,delegate{Tools();});cm.Items.Add("打开日志目录",null,delegate{LogDesk.Folder();});cm.Items.Add(new ToolStripSeparator());
+  tray.DoubleClick+=delegate{Tools();};openItem=new ToolStripMenuItem("日志助手",null,delegate{Tools();});cm.Items.Add(openItem);
+  wakeWindow=new WakeWindow(Tools);
+  var shortcut=new ToolStripMenuItem("启用全局快捷键"){CheckOnClick=true,Checked=true};
+  shortcut.CheckedChanged+=delegate{
+   enabledKey=shortcut.Checked;lastKey=null;retry=DateTime.MinValue;
+   if(enabledKey)Shortcuts();
+   else{wakeWindow.Release();openItem.Text="日志助手";tray.Text="CATStudio  ·  双击打开日志助手";Status("shortcut disabled");}
+  };
+  cm.Items.Add(shortcut);cm.Items.Add("打开日志目录",null,delegate{LogDesk.Folder();});cm.Items.Add(new ToolStripSeparator());
   var toggle=new ToolStripMenuItem("暂停提示");toggle.CheckOnClick=true;toggle.CheckedChanged+=delegate{paused=toggle.Checked;Hide();done=false;};
   cm.Items.Add(toggle);cm.Items.Add("退出提示（保留 CATStudio）",null,delegate{Application.ExitThread();});
-  tray.ContextMenuStrip=cm;tray.Visible=true;
+  tray.ContextMenuStrip=cm;tray.Visible=true;Shortcuts();
   clock=new System.Windows.Forms.Timer{Interval=65};clock.Tick+=Tick;clock.Start();
  }
- protected override void Dispose(bool disposing){if(disposing){if(registered)UnregisterHotKey(Handle,402);if(desk!=null)desk.Dispose();if(clock!=null)clock.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}if(strong!=null)strong.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){if(wakeWindow!=null)wakeWindow.Dispose();if(desk!=null)desk.Dispose();if(clock!=null)clock.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}if(strong!=null)strong.Dispose();}base.Dispose(disposing);}
  const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
  string Title{get{return (hint.Level==2?"危险  ｜  ":hint.Level==1?"注意  ｜  ":"")+hint.Title;}}
  string label="";
@@ -345,13 +367,13 @@ class Tips:Form {
     File.WriteAllText(Path.Combine(Path.GetTempPath(),"CATtip_check.txt"),"OK "+db.Count+" labels, "+commands.Count+" device commands");return 0;
    }
    bool created;
-   using(var mutex=new Mutex(true,@"Local\CatStudioHint_v31489c",out created)){
+   using(var mutex=new Mutex(true,@"Local\CatStudioHint_v31489_"+dir.ToUpperInvariant().GetHashCode().ToString("X8"),out created)){
     if(!created){if(args.Length==1&&args[0].StartsWith("CATReady_"))using(var ev=EventWaitHandle.OpenExisting(args[0]))ev.Set();return 0;}
-    using(var a=new Tips(false)){Status("ready");if(args.Length==1&&args[0].StartsWith("CATReady_"))using(var ev=EventWaitHandle.OpenExisting(args[0]))ev.Set();Application.Run();Status("stopped");}
+    Status("starting");using(var a=new Tips(false)){if(args.Length==1&&args[0].StartsWith("CATReady_"))using(var ev=EventWaitHandle.OpenExisting(args[0]))ev.Set();Application.Run();Status("stopped");}
     GC.KeepAlive(mutex);
    }return 0;
   }catch(Exception ex){
-   if(args.Length==0)Status(ex.GetType().Name);if(args.Length==0)MessageBox.Show("中文提示未启动。"+ex.Message,"CATStudio");
+   Status("error "+ex.GetType().Name);if(args.Length==0)MessageBox.Show("中文提示未启动。"+ex.Message,"CATStudio");
    else File.WriteAllText(Path.Combine(Path.GetTempPath(),"CATtip_check.txt"),ex.ToString());return 1;
   }
  }

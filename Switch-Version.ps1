@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][ValidateSet('baseline','v1.0','v1.1','v1.2','v1.3')]$Version)
+﻿param([Parameter(Mandatory=$true)][ValidateSet('baseline','v1.0','v1.1','v1.2','v1.3','v1.3.1')]$Version)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!(Test-Path "$root\CAT_Daily") -or !(Test-Path "$root\CATStudio.exe")){throw '请从工程中的 CAT-History 运行'}
