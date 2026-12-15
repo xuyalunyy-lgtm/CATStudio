@@ -38,17 +38,18 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v1.9";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v2.0";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
+  SetupSync();
   SetupWindow();
   RefreshRows();
  }
 
  void SetupToolbar(){
   foreach(var t in new[]{main,filter}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
-  importButton=Btn(main,"导入 LogViewer","Ctrl+I  仅读取 LogViewer 当前页全部记录，替换助手视图",ImportPage);
+  importButton=Btn(main,"导入 LogViewer","Ctrl+I  仅读取 LogViewer 当前页全部记录，替换助手视图",()=>ImportPage());
   Disposed+=delegate{if(importer!=null)importer.CancelAsync();};
   Btn(main,"粘贴日志","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   Btn(main,"打开文本","Ctrl+O  支持 TXT、CSV、TSV、LOG",OpenLog);

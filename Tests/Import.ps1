@@ -24,6 +24,7 @@ class TestView {
   f.Controls.Add(l);f.Controls.Add(aux);f.Controls.Add(mini);
   var switcher=new Timer{Interval=80};
   switcher.Tick+=delegate{
+   if(File.Exists(args[0]+".append")&&l.VirtualListSize==1000){l.VirtualListSize=1001;File.WriteAllText(args[0]+".grown","1");}
    if(File.Exists(args[0]+".mini")){
     switcher.Stop();f.Text="ASR CATStudio 3.1.4.89 - MiniViewer";l.Hide();aux.Hide();File.WriteAllText(args[0]+".ready","1");
    }
@@ -65,6 +66,13 @@ partial class LogDesk{
    while(w.loading&&sw.ElapsedMilliseconds<20000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    Console.WriteLine(w.status.Text+" "+w.loading+" "+sw.ElapsedMilliseconds);
    if(w.all.Count!=1000||w.loading||!w.status.Text.Contains("已取消导入"))throw new Exception("cancel");
+   var first=w.all[0];
+   System.IO.File.WriteAllText(flag+".append","1");
+   sw.Restart();while(!System.IO.File.Exists(flag+".grown")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
+   w.sync.PerformClick();
+   while(w.loading&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   if(w.all.Count!=1001||w.all[0]!=first||w.all[1000].no!="6001")throw new Exception("incremental");
+   w.PauseSync();Console.WriteLine("incremental OK");
    System.IO.File.WriteAllText(flag+".mini","1");
    sw.Restart();while(!System.IO.File.Exists(flag+".ready")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
    var before=w.all;w.importButton.PerformClick();

@@ -22,10 +22,12 @@ partial class LogDesk {
    File.AppendAllText(path,DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")+"  LogViewer "+result+"  "+ms+"ms  rows="+count+Environment.NewLine);
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
- void ImportPage(){
-  if(importer!=null){cancelImport=true;Tell("正在取消…");importer.CancelAsync();return;}
+ void ImportPage(bool automatic=false){
+  if(importer!=null){PauseSync();cancelImport=true;Tell("正在取消…");importer.CancelAsync();return;}
   if(loading){Tell("请等待当前读取结束。");return;}
-  cancelImport=false;loading=true;importButton.Text="取消导入";Tell("正在查找 LogViewer 当前页…");
+  autoRead=automatic;
+  var prior=automatic?page:null;
+  cancelImport=false;loading=true;importButton.Text="取消导入";if(!automatic)Tell("正在查找 LogViewer 当前页…");
   var worker=importer=new BackgroundWorker{WorkerReportsProgress=true,WorkerSupportsCancellation=true};
   var clock=Stopwatch.StartNew();
   var timeout=new Timer{Interval=30000};
@@ -38,22 +40,31 @@ partial class LogDesk {
    }
   };
   timeout.Start();
-  worker.DoWork+=(s,e)=>{try{e.Result=ViewerPage.Read(worker);if(worker.CancellationPending)e.Cancel=true;}catch(OperationCanceledException){e.Cancel=true;}};
+  worker.DoWork+=(s,e)=>{try{e.Result=ViewerPage.Read(worker,prior);if(worker.CancellationPending)e.Cancel=true;}catch(OperationCanceledException){e.Cancel=true;}};
   worker.ProgressChanged+=(s,e)=>{
-   if(!IsDisposed&&worker==importer&&!worker.CancellationPending)Tell("正在导入 LogViewer   "+e.UserState);
+   if(!automatic&&!IsDisposed&&worker==importer&&!worker.CancellationPending)Tell("正在导入 LogViewer   "+e.UserState);
   };
   worker.RunWorkerCompleted+=(s,e)=>{
    bool cancel=cancelImport||e.Cancelled||e.Error is OperationCanceledException;
    timeout.Dispose();importer=null;worker.Dispose();if(IsDisposed)return;
    loading=false;importButton.Text="导入 LogViewer";
+   autoRead=false;
+   if(automatic&&(!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
    if(cancel){if(clock.ElapsedMilliseconds>=30000)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
-    TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
+    if(!automatic||ticker.Interval<6000)TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
+    if(automatic)ticker.Interval=6000;
     Tell(e.Error is InvalidDataException?e.Error.Message:"读取失败，请保持日志页打开，并确认助手与 CATStudio 权限一致。"+e.Error.Message);
     return;
    }
-   TraceImport("ok",clock.ElapsedMilliseconds,((List<Row>)e.Result).Count);
-   ApplyRows((List<Row>)e.Result,"LogViewer 当前页",null,false);
+   ticker.Interval=2000;
+   var next=(Page)e.Result;
+   if(next==page)return;
+   bool keep=page!=null&&all==page.rows;
+   TraceImport("ok",clock.ElapsedMilliseconds,next.rows.Count);
+   page=next;
+   ApplyRows(next.rows,"LogViewer 当前页",null,keep);
+   if(sync.Checked)Tail();
   };
   worker.RunWorkerAsync();
  }
@@ -149,7 +160,7 @@ partial class LogDesk {
    return match;
   }
   static bool Same(Row a,Row b){return a.no==b.no&&a.body==b.body&&a.ue==b.ue&&a.pc==b.pc;}
-  public static List<Row> Read(BackgroundWorker worker){
+  public static Page Read(BackgroundWorker worker,Page previous){
    string[] headings;IntPtr root;IntPtr list=FindList(out headings,out root);
    object pattern;
    if(!AutomationElement.FromHandle(list).TryGetCurrentPattern(GridPattern.Pattern,out pattern))
@@ -163,7 +174,16 @@ partial class LogDesk {
    Func<int,Row> read=i=>new Row{no=Cell(grid,i,idx),body=Cell(grid,i,body),ue=Cell(grid,i,ue),pc=Cell(grid,i,pc)};
    Row first=read(0),last=read(n-1);
    var result=new List<Row>(n);long chars=0;
-   for(int i=0;i<n;i++){
+   DateTime checkedAt=DateTime.UtcNow;
+   if(previous!=null&&previous.list==list&&previous.headings.SequenceEqual(headings)&&
+      previous.rows.Count<=n&&(checkedAt-previous.checkedAt).TotalSeconds<60){
+    var old=previous.rows;
+    if(Same(first,old[0])&&Same(read(old.Count/2),old[old.Count/2])&&Same(read(old.Count-1),old[old.Count-1])){
+     if(old.Count==n&&StillLogViewer(list,root)&&Same(last,old[n-1]))return previous;
+     result.AddRange(old);chars=previous.chars;checkedAt=previous.checkedAt;
+    }
+   }
+   for(int i=result.Count;i<n;i++){
     if(worker.CancellationPending)throw new OperationCanceledException();
     if(i%50==0){
      if(!StillLogViewer(list,root))throw new InvalidDataException("日志窗口已切换，请重新导入。");
@@ -177,7 +197,7 @@ partial class LogDesk {
    if(!StillLogViewer(list,root)||grid.Current.RowCount<n||!Same(first,read(0))||!Same(last,read(n-1))||!Same(first,result[0])||!Same(last,result[n-1])||!Same(result[n/2],read(n/2))
      ||!headings.SequenceEqual(Headers(list)??new string[0]))throw new InvalidDataException("日志页已变化，请停留在同一页再导入。");
    if(result.All(r=>String.IsNullOrWhiteSpace(r.body)))throw new InvalidDataException("正文列为空，原日志已保留。");
-   return result;
+   return new Page{list=list,rows=result,chars=chars,headings=headings,checkedAt=checkedAt};
   }
  }
 }

@@ -14,6 +14,7 @@ partial class LogDesk {
    if(follow.Checked&&currentFile==null){
     follow.Checked=false;Tell("请先打开或拖入文本文件。");return;
    }
+   if(follow.Checked)PauseSync();
    poll.Enabled=follow.Checked;
    if(follow.Checked)CheckFile();else Tell("已暂停跟随。");
   });
@@ -55,6 +56,7 @@ partial class LogDesk {
   },Path.GetFileName(path),path,update,delegate{lastWrite=stamp;lastLength=size;});
  }
  void ApplyRows(List<Row> next,string name,string path,bool update){
+  if(page!=null&&page.rows!=next||path!=null||name=="剪贴板"){PauseSync();page=null;}
   changing=true;
   if(update){
    marks.RemoveWhere(i=>i>=next.Count||next[i].no!=all[i].no||next[i].body!=all[i].body||next[i].ue!=all[i].ue||next[i].pc!=all[i].pc);
