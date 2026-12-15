@@ -223,6 +223,10 @@ partial class LogDesk:Form {
   grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];var r=all[g.first];
    e.Value=e.ColumnIndex==0?(marks.Contains(g.first)?"★ ":"")+r.no:e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:(g.first==g.last?"":"×"+(g.last-g.first+1)+"   ")+r.body;};
   grid.CellFormatting+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;int level=all[spans[e.RowIndex].first].level;
+   if(dark){
+    e.CellStyle.BackColor=level==2?Color.FromArgb(81,38,48):level==1?Color.FromArgb(73,54,28):search.Text.Trim().Length>0?Color.FromArgb(19,69,78):Night;
+    e.CellStyle.ForeColor=level==2?Color.LightPink:level==1?Color.Wheat:Color.WhiteSmoke;return;
+   }
    e.CellStyle.BackColor=level==2?Color.MistyRose:level==1?Color.Cornsilk:search.Text.Trim().Length>0?Color.LightCyan:Color.White;
    e.CellStyle.ForeColor=level==2?Color.DarkRed:level==1?Color.SaddleBrown:Color.FromArgb(31,49,60);};
   grid.SelectionChanged+=delegate{if(!changing&&grid.SelectedRows.Count==2)Measure();};
@@ -232,7 +236,7 @@ partial class LogDesk:Form {
   empty.Dock=DockStyle.Fill;empty.TextAlign=ContentAlignment.MiddleCenter;empty.ForeColor=Color.FromArgb(25,97,110);empty.BackColor=Color.White;
   empty.Text="在 MiniViewer 或 LogViewer 复制日志，回到这里按 Ctrl + V\r\n\r\n也可以拖入 TXT、CSV、TSV 或 LOG 文件";
   status.Dock=DockStyle.Bottom;status.Height=34;status.TextAlign=ContentAlignment.MiddleLeft;status.BackColor=Color.FromArgb(230,242,242);status.AutoEllipsis=true;
-  Controls.Add(empty);Controls.Add(grid);Controls.Add(review);Controls.Add(filter);Controls.Add(main);Controls.Add(status);
+  Controls.Add(empty);Controls.Add(grid);Controls.Add(review);Controls.Add(filter);Controls.Add(main);Controls.Add(status);SetupAppearance();
   AllowDrop=true;DragEnter+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
   DragDrop+=(s,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(f!=null&&f.Length==1)ReadFile(f[0]);else Tell("一次请拖入一个文本文件。");};
   KeyDown+=(s,e)=>{
@@ -252,7 +256,7 @@ partial class LogDesk:Form {
  void RefreshRows(){
   filterDelay.Stop();
   changing=true;
-  for(int i=0;i<groups.Count;i++){groups[i].Checked=i==category;groups[i].ForeColor=i==category?Color.Teal:Color.Black;}
+  UpdateGroups();
   grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
   empty.Visible=all.Count==0;
   changing=false;
@@ -304,7 +308,7 @@ partial class LogDesk:Form {
   if(Delta(data[0].ue,data[1].ue)!=(100.001m).ToString()+" ms"||Delta(data[0].pc,data[1].pc)!="100 ms"||Delta("12:34:55","12:34:56")!="1000 ms")throw new Exception("time");
   if(Parse("序号,设备时间,日志正文,电脑时间\n1,10:00:00,\"你好,世界\",12:00:00",true)[0].body!="你好,世界")throw new Exception("csv");
   if(Parse("1  111:45.214.019  日志正文  26-12-14 18:31:41.574",false)[0].body!="日志正文")throw new Exception("space");
-  using(var w=new LogDesk()){
+  testing=true;using(var w=new LogDesk()){CheckAppearance(w);
    CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");
