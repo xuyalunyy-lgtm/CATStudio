@@ -35,6 +35,10 @@ partial class LogDesk:Form {
   return -1;
  }
  static string Field(string[] f,int i){return i>=0&&i<f.Length?f[i].Trim():"";}
+ static void Classify(Row r){
+  r.level=error.IsMatch(r.body)?2:warn.IsMatch(r.body)?1:0;
+  for(int j=0;j<cats.Length;j++)if(cats[j].IsMatch(r.body))r.kind|=1<<j;
+ }
  static List<Row> Parse(string text,bool csv){
   if(text.Length>16000000)throw new Exception("单次最多处理 1600 万字符，请分段复制。");
   var list=new List<Row>();string line;int index=-1,ue=-1,data=-1,pc=-1;
@@ -70,8 +74,7 @@ partial class LogDesk:Form {
        var end=suffix.Match(r.body);if(end.Success){r.pc=end.Groups[1].Value;r.body=r.body.Substring(0,end.Index);}
       }
      }
-     r.level=error.IsMatch(r.body)?2:warn.IsMatch(r.body)?1:0;
-     for(int j=0;j<cats.Length;j++)if(cats[j].IsMatch(r.body))r.kind|=1<<j;
+     Classify(r);
      list.Add(r);
     }
    }
@@ -193,6 +196,8 @@ partial class LogDesk:Form {
   Text="CATStudio  ·  日志助手";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   foreach(var t in new[]{main,filter,review}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
+  importButton=Btn(main,"导入当前页","Ctrl+I  读取 LogViewer 或 MiniViewer 当前页全部记录，替换助手视图",ImportPage);
+  Disposed+=delegate{if(importer!=null)importer.CancelAsync();};
   Btn(main,"粘贴日志","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   Btn(main,"打开文本","Ctrl+O  支持 TXT、CSV、TSV、LOG",OpenLog);
   Btn(main,"日志目录","打开日常开发配置的抓包文件夹",Folder);
@@ -234,13 +239,14 @@ partial class LogDesk:Form {
   var menu=new ContextMenuStrip();menu.Items.Add("复制正文",null,delegate{CopyBody();});menu.Items.Add("计算时间差",null,delegate{Measure();});menu.Items.Add("下一条异常",null,delegate{Jump(1);});grid.ContextMenuStrip=menu;
   grid.CellMouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right&&e.RowIndex>=0&&!grid.Rows[e.RowIndex].Selected)FocusRow(e.RowIndex);};
   empty.Dock=DockStyle.Fill;empty.TextAlign=ContentAlignment.MiddleCenter;empty.ForeColor=Color.FromArgb(25,97,110);empty.BackColor=Color.White;
-  empty.Text="在 MiniViewer 或 LogViewer 复制日志，回到这里按 Ctrl + V\r\n\r\n也可以拖入 TXT、CSV、TSV 或 LOG 文件";
+  empty.Text="在 LogViewer 或 MiniViewer 选好页面，点击「导入当前页」或按 Ctrl + I\r\n\r\n也可以拖入 TXT、CSV、TSV 或 LOG 文件";
   status.Dock=DockStyle.Bottom;status.Height=34;status.TextAlign=ContentAlignment.MiddleLeft;status.BackColor=Color.FromArgb(230,242,242);status.AutoEllipsis=true;
   Controls.Add(empty);Controls.Add(grid);Controls.Add(review);Controls.Add(filter);Controls.Add(main);Controls.Add(status);SetupAppearance();
   AllowDrop=true;DragEnter+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
   DragDrop+=(s,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(f!=null&&f.Length==1)ReadFile(f[0]);else Tell("一次请拖入一个文本文件。");};
   KeyDown+=(s,e)=>{
-   if(e.Control&&e.KeyCode==Keys.B)ToggleMark();
+   if(e.Control&&e.KeyCode==Keys.I)ImportPage();
+   else if(e.Control&&e.KeyCode==Keys.B)ToggleMark();
    else if(e.Control&&e.KeyCode==Keys.F)search.Focus();
    else if(e.Control&&e.KeyCode==Keys.V&&!search.Focused&&!exclude.Focused)PasteLog();
    else if(e.Control&&e.Shift&&e.KeyCode==Keys.C)CopyBody();
@@ -260,7 +266,7 @@ partial class LogDesk:Form {
   grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
   empty.Visible=all.Count==0;
   changing=false;
-  Tell(all.Count==0?"支持粘贴或跟随文本文件   ·   AT 收藏只复制命令   ·   Esc "+(standalone?"最小化":"隐藏"):(follow.Checked?"跟随中 · ":"")+source+"    "+all.Count+" 条原始记录   /   显示 "+spans.Count+" 行    ·    红色异常，橙色提醒    ·    Ctrl 选两行算时间差    ·    双击复制或展开");
+  Tell(all.Count==0?"Ctrl + I 导入当前页   ·   Ctrl + V 粘贴   ·   AT 收藏只复制命令   ·   Esc "+(standalone?"最小化":"隐藏"):(follow.Checked?"跟随中 · ":"")+source+"    "+all.Count+" 条原始记录   /   显示 "+spans.Count+" 行    ·    红色异常，橙色提醒    ·    Ctrl 选两行算时间差    ·    双击复制或展开");
  }
  void FocusRow(int i){if(i<0||i>=spans.Count)return;grid.ClearSelection();grid.CurrentCell=grid[2,i];grid.Rows[i].Selected=true;}
  void Jump(int dir){
