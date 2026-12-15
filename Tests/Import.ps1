@@ -48,17 +48,20 @@ using System.Diagnostics;
 using System.Linq;
 partial class LogDesk{
  public static void ButtonTest(string flag){
-  testing=true;
+  testing=false; // 独立临时目录，验证真实启动时的自动同步。
   using(var w=new LogDesk()){
    w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new System.Drawing.Point(-20000,-20000);
    Exception failure=null;
    w.Shown+=delegate{w.BeginInvoke(new Action(delegate{
    try{
-   w.importButton.PerformClick();
    var sw=Stopwatch.StartNew();
    while(w.loading&&sw.ElapsedMilliseconds<17000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    Console.WriteLine(w.status.Text+" "+w.importButton.Text);
    if(w.all.Count!=1000||w.all[999].body!="APP 中文, test: 999 ERROR"||w.all[0].ue!="12:00:00.010"||w.all[0].pc!="12:00:00.011"||w.all[0].no!="5001")throw new Exception("data");
+   if(!w.sync.Checked||w.grid.FirstDisplayedScrollingRowIndex<900)throw new Exception("auto follow");
+   w.grid.FirstDisplayedScrollingRowIndex=2;
+   if(w.sync.Checked)throw new Exception("scroll pause");
+   Console.WriteLine("auto startup, tail and scroll pause OK");
    w.fold.Checked=true;w.search.Text="test: 999 ";w.RefreshRows();
    if(w.ResultRows().Count()!=1||w.ResultRows().First().no!="6000")throw new Exception("filter");
    w.ResetFilters();w.RefreshRows();

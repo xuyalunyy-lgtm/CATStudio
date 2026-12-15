@@ -64,7 +64,7 @@ partial class LogDesk {
    poll.Stop();follow.Checked=false;marks.Clear();ResetFilters();
   }
   all=next;source=name;currentFile=path;RefreshRows();
-  if(!update){if(grid.Visible&&spans.Count>0)grid.FirstDisplayedScrollingRowIndex=0;grid.Focus();}
+  if(!update){if(!sync.Checked&&grid.Visible&&spans.Count>0)grid.FirstDisplayedScrollingRowIndex=0;grid.Focus();}
   else if(follow.Checked&&spans.Count>0&&grid.Visible)grid.FirstDisplayedScrollingRowIndex=spans.Count-1;
  }
  static void CheckFollow(LogDesk w){
