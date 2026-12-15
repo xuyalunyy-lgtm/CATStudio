@@ -35,7 +35,8 @@ partial class LogDesk {
   timeout.Tick+=delegate{
    timeout.Stop();
    if(importer==worker&&!IsDisposed){
-    expired=true;cancelImport=true;worker.CancelAsync();loading=false;
+    if(worker.CancellationPending&&automatic&&!sync.Checked)return;
+    expired=true;cancelImport=true;worker.CancelAsync();if(!readingText)loading=false;
     Tell("LogViewer 读取超时，保留原日志。等待本次读取结束后可重试。");
     TraceImport("timeout",clock.ElapsedMilliseconds,0);
    }
@@ -48,9 +49,9 @@ partial class LogDesk {
   worker.RunWorkerCompleted+=(s,e)=>{
    bool cancel=cancelImport||e.Cancelled||e.Error is OperationCanceledException;
    timeout.Dispose();importer=null;worker.Dispose();if(IsDisposed)return;
-   if(!expired)loading=false;importButton.Text="导入 LogViewer";
+   if(!expired&&!readingText)loading=false;importButton.Text="导入 LogViewer";
    autoRead=false;
-   if(automatic&&(!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
+   if(automatic&&(cancel||!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
    if(cancel){if(expired)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
     if(!automatic||ticker.Interval<6000)TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
@@ -62,7 +63,7 @@ partial class LogDesk {
    var next=(Page)e.Result;
    if(next==page){if(ticker.Tag!=null){ticker.Tag=null;Tell("LogViewer 已恢复同步，当前页 "+all.Count+" 条。");}return;}
    ticker.Tag=null;
-   bool keep=page!=null&&all==page.rows;
+   bool keep=page!=null&&all==page.rows||automatic&&all.Count==0;
    TraceImport("ok",clock.ElapsedMilliseconds,next.rows.Count);
    page=next;
    ApplyRows(next.rows,"LogViewer 当前页",null,keep);
@@ -199,6 +200,11 @@ partial class LogDesk {
    if(!StillLogViewer(list,root)||grid.Current.RowCount<n||!Same(first,read(0))||!Same(last,read(n-1))||!Same(first,result[0])||!Same(last,result[n-1])||!Same(result[n/2],read(n/2))
      ||!headings.SequenceEqual(Headers(list)??new string[0]))throw new InvalidDataException("日志页已变化，请停留在同一页再导入。");
    if(result.All(r=>String.IsNullOrWhiteSpace(r.body)))throw new InvalidDataException("正文列为空，原日志已保留。");
+   if(previous!=null&&previous.list==list&&previous.rows.Count==n&&previous.headings.SequenceEqual(headings)){
+    int i=0;
+    while(i<n&&Same(result[i],previous.rows[i]))i++;
+    if(i==n){previous.checkedAt=checkedAt;return previous;}
+   }
    return new Page{list=list,rows=result,chars=chars,headings=headings,checkedAt=checkedAt};
   }
  }

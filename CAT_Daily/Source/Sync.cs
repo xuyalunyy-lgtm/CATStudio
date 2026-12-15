@@ -15,7 +15,7 @@ partial class LogDesk {
  bool autoRead;
  void PauseSync(){
   sync.Checked=false;sync.Text="继续同步";ticker.Stop();
-  if(autoRead&&importer!=null){cancelImport=true;importer.CancelAsync();}
+  if(autoRead&&importer!=null){cancelImport=true;importer.CancelAsync();if(!readingText)loading=false;}
  }
  void TickViewer(){
   if(sync.Checked&&!loading&&importer==null&&Visible&&WindowState!=FormWindowState.Minimized&&!grid.ContextMenuStrip.Visible)

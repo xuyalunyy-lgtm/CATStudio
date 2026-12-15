@@ -76,6 +76,15 @@ partial class LogDesk{
    while(w.loading&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    if(w.all.Count!=1001||w.all[0]!=first||w.all[1000].no!="6001")throw new Exception("incremental");
    w.PauseSync();Console.WriteLine("incremental OK");
+   string local=flag+".txt";
+   System.IO.File.WriteAllText(local,"APP manual");
+   w.sync.PerformClick();
+   if(w.importer==null)throw new Exception("no pending sync");
+   w.ReadFile(local);
+   sw.Restart();
+   while((w.loading||w.importer!=null||w.readingText)&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   if(w.sync.Checked||w.loading||w.importer!=null||w.all.Count!=1||w.all[0].body!="APP manual")throw new Exception("manual input race");
+   Console.WriteLine("manual file wins pending sync OK");
    System.IO.File.WriteAllText(flag+".mini","1");
    sw.Restart();while(!System.IO.File.Exists(flag+".ready")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
    var before=w.all;w.importButton.PerformClick();

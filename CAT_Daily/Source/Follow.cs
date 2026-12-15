@@ -47,7 +47,7 @@ partial class LogDesk {
   catch(DecoderFallbackException){return Encoding.GetEncoding(936).GetString(bytes);}
  }
  void ReadFile(string path,bool update=false){
-  if(loading)return;
+  if(update&&loading)return;
   long stamp=0,size=0;
   var previous=update?all:null;
   LoadRows(delegate{
