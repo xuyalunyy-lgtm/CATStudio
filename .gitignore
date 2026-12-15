@@ -1,0 +1,26 @@
+﻿/CAT-History/
+/*.bundle
+/Drivers/
+/LIB/
+/Manual/
+/TestEngine/
+/ZhBackup_*/
+/ZhFailed_*/
+/CAT_Daily/Backups/
+/CAT_Daily/*.status
+/CAT_Daily/LogDesk.settings
+/CAT_Daily/AT/Favorites.tsv
+/Exec/*
+!/Exec/Config/
+!/Exec/setting/
+!/Exec/Filter Files/
+!/Exec/*.ini
+*.log
+*.tmp
+*.ild
+*.icl
+*.dmp
+*.pcm
+*.pcap*
+*.pkt
+*.bak

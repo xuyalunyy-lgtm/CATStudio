@@ -4,8 +4,8 @@ using System.IO;
 using System.Windows.Forms;
 using System.Threading;
 using System.Reflection;
-[assembly:AssemblyTitle("CATStudio 中文提示启动器")]
-[assembly:AssemblyProduct("CATStudio 中文提示")]
+[assembly:AssemblyTitle("CATStudio 增强版启动器")]
+[assembly:AssemblyProduct("CATStudio 增强版")]
 class Launcher {
  static bool Running(string path){
   foreach(Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path))){
@@ -51,3 +51,4 @@ class Launcher {
   return 0;
  }
 }
+

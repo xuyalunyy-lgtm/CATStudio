@@ -179,11 +179,19 @@ class Tips:Form {
   registered=false;hotWindow=IntPtr.Zero;hotPid=0;retry=DateTime.MinValue;
   base.OnHandleDestroyed(e);
  }
+ static bool IsViewer(int pid){
+  if(IsCat(pid))return true;
+  try{using(var p=Process.GetProcessById(pid)){
+   string name=p.ProcessName;
+   return (name.Equals("MiniViewer",StringComparison.OrdinalIgnoreCase)||name.Equals("LogViewer",StringComparison.OrdinalIgnoreCase))
+     &&String.Equals(Path.GetDirectoryName(p.MainModule.FileName),Path.GetDirectoryName(exe),StringComparison.OrdinalIgnoreCase);
+  }}catch{return false;}
+ }
  void Shortcuts(){
   IntPtr win=GetForegroundWindow();int pid=Pid(win);
   if(hotWindow==win&&hotPid==pid&&(registered||DateTime.UtcNow<retry))return;
   hotWindow=win;hotPid=pid;retry=DateTime.UtcNow.AddSeconds(1);
-  if(!IsCat(pid)){
+  if(!IsViewer(pid)){
    if(registered){UnregisterHotKey(Handle,402);registered=false;}
    return;
   }
@@ -198,7 +206,7 @@ class Tips:Form {
    tray.Text="快捷键不可用，双击打开日志助手";
    tray.ShowBalloonTip(4000,"CATStudio 日志助手",err==1409?"Ctrl+Shift+L 已被占用。双击托盘图标可打开日志助手。":"快捷键暂不可用，正在重试。双击托盘图标可打开日志助手。",ToolTipIcon.Info);
   }
- } protected override void WndProc(ref Message m){if(m.Msg==0x312&&m.WParam.ToInt32()==402){if(IsCat(Pid(GetForegroundWindow())))Tools();return;}if(m.Msg==0x84){m.Result=new IntPtr(-1);return;}base.WndProc(ref m);}
+ } protected override void WndProc(ref Message m){if(m.Msg==0x312&&m.WParam.ToInt32()==402){if(IsViewer(Pid(GetForegroundWindow())))Tools();return;}if(m.Msg==0x84){m.Result=new IntPtr(-1);return;}base.WndProc(ref m);}
  Hint hint;Font strong;float scale;int pad;NotifyIcon tray;System.Windows.Forms.Timer clock;
  Point last;DateTime since=DateTime.UtcNow,started=DateTime.UtcNow,check=DateTime.MinValue;bool done,paused,busy,seen;
  Rectangle lastBox;string lastTitle="";int ignored;bool verified;int active;IntPtr prev;
@@ -348,4 +356,5 @@ class Tips:Form {
   }
  }
 }
+
 
