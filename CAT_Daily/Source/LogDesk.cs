@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v1.8";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v1.8.1";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -48,7 +48,7 @@ partial class LogDesk:Form {
 
  void SetupToolbar(){
   foreach(var t in new[]{main,filter}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
-  importButton=Btn(main,"导入当前页","Ctrl+I  读取 LogViewer 或 MiniViewer 当前页全部记录，替换助手视图",ImportPage);
+  importButton=Btn(main,"导入 LogViewer","Ctrl+I  仅读取 LogViewer 当前页全部记录，替换助手视图",ImportPage);
   Disposed+=delegate{if(importer!=null)importer.CancelAsync();};
   Btn(main,"粘贴日志","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   Btn(main,"打开文本","Ctrl+O  支持 TXT、CSV、TSV、LOG",OpenLog);
@@ -138,7 +138,7 @@ partial class LogDesk:Form {
   if(grid.RowCount>0)grid.Invalidate();
   grid.ClearSelection();
   empty.Visible=spans.Count==0;
-  empty.Text=all.Count==0?"导入当前页    Ctrl + I      ·      粘贴日志    Ctrl + V      ·      打开文件    Ctrl + O":"没有匹配的日志，点击「清空筛选」恢复全部记录";
+  empty.Text=all.Count==0?"导入 LogViewer    Ctrl + I      ·      粘贴日志    Ctrl + V      ·      打开文件    Ctrl + O":"没有匹配的日志，点击「清空筛选」恢复全部记录";
   changing=false;
   int errors=0,warnings=0,matched=0;
   foreach(var g in spans){

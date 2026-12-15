@@ -17,22 +17,22 @@ partial class LogDesk {
  void ImportPage(){
   if(importer!=null){cancelImport=true;Tell("正在取消…");importer.CancelAsync();return;}
   if(loading){Tell("请等待当前读取结束。");return;}
-  cancelImport=false;loading=true;importButton.Text="取消导入";Tell("正在查找 CATStudio 当前页…");
+  cancelImport=false;loading=true;importButton.Text="取消导入";Tell("正在查找 LogViewer 当前页…");
   var worker=importer=new BackgroundWorker{WorkerReportsProgress=true,WorkerSupportsCancellation=true};
   worker.DoWork+=(s,e)=>{try{e.Result=ViewerPage.Read(worker);if(worker.CancellationPending)e.Cancel=true;}catch(OperationCanceledException){e.Cancel=true;}};
   worker.ProgressChanged+=(s,e)=>{
-   if(!IsDisposed&&worker==importer&&!worker.CancellationPending)Tell("正在导入当前页   "+e.UserState);
+   if(!IsDisposed&&worker==importer&&!worker.CancellationPending)Tell("正在导入 LogViewer   "+e.UserState);
   };
   worker.RunWorkerCompleted+=(s,e)=>{
    bool cancel=cancelImport||e.Cancelled||e.Error is OperationCanceledException;
    importer=null;worker.Dispose();if(IsDisposed)return;
-   loading=false;importButton.Text="导入当前页";
+   loading=false;importButton.Text="导入 LogViewer";
    if(cancel){Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
     Tell(e.Error is InvalidDataException?e.Error.Message:"读取失败，请保持日志页打开，并确认助手与 CATStudio 权限一致。"+e.Error.Message);
     return;
    }
-   ApplyRows((List<Row>)e.Result,"CATStudio 当前页",null,false);
+   ApplyRows((List<Row>)e.Result,"LogViewer 当前页",null,false);
   };
   worker.RunWorkerAsync();
  }
@@ -60,9 +60,36 @@ partial class LogDesk {
   static string Cell(GridPattern grid,int row,int col){
    return col<0?"":grid.GetItem(row,col).Current.Name??"";
   }
-  static IntPtr FindList(out string[] headers){
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder text,int size);
+  [DllImport("user32.dll")]static extern IntPtr GetAncestor(IntPtr h,uint flag);
+  [DllImport("user32.dll")]static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out Bounds rect);
+  [StructLayout(LayoutKind.Sequential)]struct Bounds {public int left,top,right,bottom;}
+  const string IndexNames="index|序号|索引|编号";
+  const string BodyNames="data|正文|日志正文|消息内容|数据|信息内容|message|content|日志内容";
+  static string Caption(IntPtr h){
+   var s=new StringBuilder(512);GetWindowText(h,s,s.Capacity);
+   return s.ToString().Replace(" ","");
+  }
+  // 优先用所属子窗口辨认查看器。无标题的 MFC 容器才回退到主窗口的活动页标题。
+  static int LogOwner(IntPtr list,IntPtr root){
+   if(root==IntPtr.Zero||!IsWindowVisible(list))return 0;
+   for(IntPtr p=list;p!=IntPtr.Zero;p=GetAncestor(p,1)){
+    string title=Caption(p);
+    if(title.IndexOf("MiniViewer",StringComparison.OrdinalIgnoreCase)>=0)return 0;
+    if(title.IndexOf("LogViewer",StringComparison.OrdinalIgnoreCase)>=0||title.Contains("日志查看器"))return p==root?1:2;
+    if(p==root)break;
+   }
+   return 0;
+  }
+  static bool StillLogViewer(IntPtr list,IntPtr root){
+   return GetAncestor(list,2)==root&&!IsHungAppWindow(root)&&LogOwner(list,root)>0;
+  }
+  static IntPtr FindList(out string[] headers,out IntPtr owner){
    string target=Path.GetFullPath(Path.Combine(home,@"..\Exec\CATStudio.bin"));
-   var candidates=new List<IntPtr>();bool running=false;
+   bool running=false;
+   IntPtr match=IntPtr.Zero;headers=null;owner=IntPtr.Zero;
+   int best=-1;long bestArea=-1;
    foreach(var p in Process.GetProcessesByName("CATStudio.bin"))using(p){
     IntPtr root;
     try{
@@ -70,6 +97,8 @@ partial class LogDesk {
      running=true;root=p.MainWindowHandle;
     }catch(Win32Exception){continue;}catch(InvalidOperationException){continue;}
     if(root==IntPtr.Zero)continue;
+    if(IsHungAppWindow(root))throw new InvalidDataException("CATStudio 暂时无响应，请等窗口恢复后重试。");
+    var candidates=new List<IntPtr>();
     EnumChildWindows(root,delegate(IntPtr h,IntPtr arg){
      if(IsWindowVisible(h)){
       var cls=new StringBuilder(128);GetClassName(h,cls,cls.Capacity);
@@ -77,21 +106,29 @@ partial class LogDesk {
      }
      return true;
     },IntPtr.Zero);
+    foreach(IntPtr h in candidates){
+     int origin=LogOwner(h,root);
+     Bounds rect;
+     if(origin==0||!GetWindowRect(h,out rect)||rect.right<=rect.left||rect.bottom<=rect.top)continue;
+     string[] names;
+     try{names=Headers(h);}catch(COMException){continue;}
+     if(names==null||Column(names,IndexNames)<0||Column(names,BodyNames)<0)continue;
+     bool length=Column(names,"length|len|长度|数据长度|消息长度")>=0;
+     // MiniViewer 也有 Index/Data，不能仅凭这两列导入。
+     if(!length&&origin==1&&Column(names,"cell|signalname|sfn|framenumber|phonestatus")>=0)continue;
+     int rank=(length?4:0)+origin;
+     long area=(long)(rect.right-rect.left)*(rect.bottom-rect.top);
+     // 同一页的辅助列表与主表可能列名相同，使用更大的列表；等大时保留 Z 序靠前者。
+     if(rank<best||rank==best&&area<=bestArea)continue;
+     best=rank;bestArea=area;match=h;headers=names;owner=root;
+    }
    }
-   if(!running)throw new InvalidDataException("未找到本目录的 CATStudio。请打开 LogViewer 或 MiniViewer。");
-   IntPtr match=IntPtr.Zero;headers=null;
-   foreach(IntPtr h in candidates){
-    string[] names;
-    try{names=Headers(h);}catch(COMException){continue;}
-    if(names==null||Column(names,"index|序号|索引|编号")<0||Column(names,"data|正文|日志正文|消息内容|数据|信息内容|message|content|日志内容")<0)continue;
-    if(match!=IntPtr.Zero)throw new InvalidDataException("找到多个日志列表，请将需要导入的查看器在 CATStudio 内最大化。");
-    match=h;headers=names;
-   }
-   if(match==IntPtr.Zero)throw new InvalidDataException("请切到 LogViewer 或 MiniViewer，显示 Index 和 Data 列后重试。");
+   if(!running)throw new InvalidDataException("未找到本目录的 CATStudio，请先打开 LogViewer。");
+   if(match==IntPtr.Zero)throw new InvalidDataException("请切到 LogViewer，显示 Index 和 Data 列后按 Ctrl+I。原日志已保留。");
    return match;
   }
   public static List<Row> Read(BackgroundWorker worker){
-   string[] headings;IntPtr list=FindList(out headings);
+   string[] headings;IntPtr root;IntPtr list=FindList(out headings,out root);
    object pattern;
    if(!AutomationElement.FromHandle(list).TryGetCurrentPattern(GridPattern.Pattern,out pattern))
     throw new InvalidDataException("当前列表不支持逐行读取，请用「打开文本」导入导出的日志。");
@@ -99,14 +136,14 @@ partial class LogDesk {
    int n=grid.Current.RowCount;
    if(n<1)throw new InvalidDataException("当前页没有日志。");
    if(n>150000)throw new InvalidDataException("当前列表超过 15 万条，请先缩小范围。");
-   int idx=Column(headings,"index|序号|索引|编号"),body=Column(headings,"data|正文|日志正文|消息内容|数据|信息内容|message|content|日志内容");
+   int idx=Column(headings,IndexNames),body=Column(headings,BodyNames);
    int ue=Column(headings,"uetimestamp|uetime|设备时间|终端时间|时间"),pc=Column(headings,"pctimestamp|pctime|电脑时间|计算机时间");
    string first=Cell(grid,0,idx),last=Cell(grid,n-1,idx);
    var result=new List<Row>(n);long chars=0;
    for(int i=0;i<n;i++){
     if(worker.CancellationPending)throw new OperationCanceledException();
     if(i%50==0){
-     if(!IsWindowVisible(list))throw new InvalidDataException("日志窗口已切换，请重新导入。");
+     if(!StillLogViewer(list,root))throw new InvalidDataException("日志窗口已切换，请重新导入。");
      worker.ReportProgress(i*100/n,i+" / "+n);
     }
     var r=new Row{no=Cell(grid,i,idx),body=Cell(grid,i,body),ue=Cell(grid,i,ue),pc=Cell(grid,i,pc)};
@@ -114,7 +151,7 @@ partial class LogDesk {
     if(chars>16000000)throw new InvalidDataException("本页超过 1600 万字符，请先缩小范围。");
     Classify(r);result.Add(r);
    }
-   if(!IsWindowVisible(list)||grid.Current.RowCount<n||first!=Cell(grid,0,idx)||last!=Cell(grid,n-1,idx)
+   if(!StillLogViewer(list,root)||grid.Current.RowCount<n||first!=Cell(grid,0,idx)||last!=Cell(grid,n-1,idx)
      ||!headings.SequenceEqual(Headers(list)??new string[0]))throw new InvalidDataException("日志页已变化，请停留在同一页再导入。");
    if(result.All(r=>String.IsNullOrWhiteSpace(r.body)))throw new InvalidDataException("正文列为空，原日志已保留。");
    return result;

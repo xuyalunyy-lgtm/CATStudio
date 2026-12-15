@@ -10,11 +10,24 @@ using System.Drawing;
 using System.IO;
 class TestView {
  [STAThread]static void Main(string[] args){
-  var f=new Form{Text="ASR CATStudio 3.1.4.89 - MiniViewer",StartPosition=FormStartPosition.Manual,Location=new Point(-19000,-19000),ShowInTaskbar=true,Size=new Size(900,600)};
+  var f=new Form{Text="ASR CATStudio 3.1.4.89 - LogViewer",StartPosition=FormStartPosition.Manual,Location=new Point(-19000,-19000),ShowInTaskbar=true,Size=new Size(900,600)};
   var l=new ListView{Dock=DockStyle.Fill,View=View.Details,VirtualMode=true,VirtualListSize=1000,FullRowSelect=true};
-  foreach(string title in new[]{"Index","UE Time Stamp","Data","Cell","PC Time Stamp"})l.Columns.Add(title,150);
-  l.RetrieveVirtualItem+=(s,e)=>e.Item=new ListViewItem(new[]{(e.ItemIndex+5001).ToString(),"12:00:00.010","APP 中文, test: "+e.ItemIndex+" ERROR","36","12:00:00.011"});
-  f.Controls.Add(l);
+  foreach(string title in new[]{"Index","Data","Length","PC Time Stamp","UE Time Stamp"})l.Columns.Add(title,150);
+  l.RetrieveVirtualItem+=(s,e)=>e.Item=new ListViewItem(new[]{(e.ItemIndex+5001).ToString(),"APP 中文, test: "+e.ItemIndex+" ERROR","36","12:00:00.011","12:00:00.010"});
+  // 与主表同时存在的辅助表和 MiniViewer，均带 Index 和 Data。
+  var aux=new ListView{Dock=DockStyle.Bottom,Height=76,View=View.Details};
+  foreach(string c in new[]{"Index","Data","Length"})aux.Columns.Add(c,110);
+  aux.Items.Add(new ListViewItem(new[]{"1","辅助表","6"}));
+  var mini=new ListView{Dock=DockStyle.Right,Width=190,View=View.Details};
+  foreach(string c in new[]{"Index","UE Time Stamp","Data","Cell"})mini.Columns.Add(c,80);
+  mini.Items.Add(new ListViewItem(new[]{"2","12:34:56","MiniViewer","0"}));
+  f.Controls.Add(l);f.Controls.Add(aux);f.Controls.Add(mini);
+  var switcher=new Timer{Interval=80};
+  switcher.Tick+=delegate{
+   if(File.Exists(args[0]+".mini")){
+    switcher.Stop();f.Text="ASR CATStudio 3.1.4.89 - MiniViewer";l.Hide();aux.Hide();File.WriteAllText(args[0]+".ready","1");
+   }
+  };switcher.Start();
   f.Shown+=delegate{f.BeginInvoke(new Action(()=>{f.Show();}));File.WriteAllText(args[0],l.Handle.ToString());};
   var t=new Timer{Interval=30000};t.Tick+=delegate{f.Close();};t.Start();Application.Run(f);
  }
@@ -33,7 +46,7 @@ using System.Windows.Forms;
 using System.Diagnostics;
 using System.Linq;
 partial class LogDesk{
- public static void ButtonTest(){
+ public static void ButtonTest(string flag){
   testing=true;
   using(var w=new LogDesk()){
    w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new System.Drawing.Point(-20000,-20000);
@@ -52,6 +65,12 @@ partial class LogDesk{
    while(w.loading&&sw.ElapsedMilliseconds<20000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    Console.WriteLine(w.status.Text+" "+w.loading+" "+sw.ElapsedMilliseconds);
    if(w.all.Count!=1000||w.loading||!w.status.Text.Contains("已取消导入"))throw new Exception("cancel");
+   System.IO.File.WriteAllText(flag+".mini","1");
+   sw.Restart();while(!System.IO.File.Exists(flag+".ready")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
+   var before=w.all;w.importButton.PerformClick();
+   while(w.loading&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   Console.WriteLine(w.status.Text);
+   if(w.loading||before!=w.all||!w.status.Text.Contains("请切到 LogViewer"))throw new Exception("MiniViewer should be ignored");
    }catch(Exception ex){failure=ex;}finally{w.Close();}
    }));};
    Application.Run(w);if(failure!=null)throw failure;
@@ -59,12 +78,12 @@ partial class LogDesk{
  }
 }
 class TestImport{
- [STAThread]static void Main(){try{LogDesk.ButtonTest();}catch(Exception ex){Console.WriteLine(ex);Environment.ExitCode=1;}}
+ [STAThread]static void Main(string[] args){try{LogDesk.ButtonTest(args[0]);}catch(Exception ex){Console.WriteLine(ex);Environment.ExitCode=1;}}
 }
 '@ | Set-Content -Encoding UTF8 -LiteralPath "$qa/Check.cs"
 $extra=(Get-ChildItem "$PSScriptRoot/../CAT_Daily/Source/*.cs" -Exclude Launcher.cs,DeskEntry.cs | Select-Object -ExpandProperty FullName)
 try{ & "$net\csc.exe" /nologo /codepage:65001 "/lib:$net\WPF" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll,Accessibility.dll,Microsoft.VisualBasic.dll "/out:$qa\CAT_Daily\Check.exe" "$qa\Check.cs" /main:TestImport $extra
 if($LASTEXITCODE){throw "测试程序编译失败"}
-& "$qa\CAT_Daily\Check.exe" (Get-Content "$qa\hwnd")
+& "$qa\CAT_Daily\Check.exe" "$qa\hwnd"
 if($LASTEXITCODE){throw "测试失败"}
 }finally{if(!$p.HasExited -and $p.Path -eq "$qa\Exec\CATStudio.bin"){Stop-Process -InputObject $p}}
