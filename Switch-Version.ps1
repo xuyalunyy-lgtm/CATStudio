@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][ValidateSet('baseline','v1.0','v1.1','v1.2','v1.3','v1.3.1','v1.4')]$Version)
+﻿param([Parameter(Mandatory=$true)][ValidateSet('baseline','v1.0','v1.1','v1.2','v1.3','v1.3.1','v1.4','v1.5')]$Version)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!(Test-Path "$root\CAT_Daily") -or !(Test-Path "$root\CATStudio.exe")){throw '请从工程中的 CAT-History 运行'}
@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Path $backup | Out-Null
 $stage=Join-Path $backup 'stage'
 # 只切换增强组件。保留用户配置、收藏、日志和厂商程序。
 $files=@('CATStudio.exe','日志助手.exe','CAT_Daily/CAT-Tips.exe','CAT_Daily/CAT-Hints.exe','CAT_Daily/CAT-Context.exe','CAT_Daily/Build.ps1')
-foreach($name in 'Launcher','DeskEntry','CAT-Hints','LogDesk','Review','Follow','Appearance','Import'){
+foreach($name in 'Launcher','DeskEntry','CAT-Hints','LogDesk','Review','Follow','Appearance','Import','AtFavorites','LogData','LogInput','SelfTest'){
  $files+="CAT_Daily/Source/$name.cs"
  if($name -in 'Launcher','DeskEntry','CAT-Hints','LogDesk'){$files+="CAT_Daily/$name.cs"}
 }

@@ -1,0 +1,26 @@
+﻿using System;
+using System.IO;
+using System.Windows.Forms;
+using System.Drawing;
+
+// 仅由 --check 调用，使用临时数据，不写用户设置。
+partial class LogDesk {
+ public static void Check(){
+  var data=Parse("Index\tUE Time Stamp\tData\tPC Time Stamp\n1\t111:45.214.019\tAPP ok\t26-12-14 23:59:59.950\n2\t111:45.314.020\tAPP ok\t26-12-15 00:00:00.050\n3\t111:45.514.020\tTLS handshake failed\t26-12-15 00:00:00.250\n4\t\tAUDIO WARN\t\n5\t\tAT+CSQ\t\n6\t\tkernel panic\t\n7\t\tAPP ok\t",false);
+  if(data.Count!=7||Group(data,0,"",true).Count!=6||Group(data,1,"",true).Count!=2||Group(data,6,"",false).Count!=3)throw new Exception("group");
+  for(int i=1;i<=5;i++)if(Group(data,i,"",false).Count==0)throw new Exception("category "+i);
+  if(Delta(data[0].ue,data[1].ue)!=(100.001m).ToString()+" ms"||Delta(data[0].pc,data[1].pc)!="100 ms"||Delta("12:34:55","12:34:56")!="1000 ms")throw new Exception("time");
+  if(Parse("序号,设备时间,日志正文,电脑时间\n1,10:00:00,\"你好,世界\",12:00:00",true)[0].body!="你好,世界")throw new Exception("csv");
+  if(Parse("1  111:45.214.019  日志正文  26-12-14 18:31:41.574",false)[0].body!="日志正文")throw new Exception("space");
+  testing=true;using(var w=new LogDesk()){CheckAppearance(w);
+   CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
+   w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
+   w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");
+   w.ToggleMark();w.onlyMarks.Checked=true;w.RefreshRows();if(w.spans.Count!=1)throw new Exception("mark");
+   w.FocusRow(0);w.ContextRows();if(w.spans.Count!=7||w.Current()!=0)throw new Exception("context");
+   w.exclude.Text="APP";w.RefreshRows();if(w.spans.Count!=4)throw new Exception("exclude");
+   w.ResetFilters();w.RefreshRows();
+   w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.PerformLayout();w.Refresh();using(var bmp=new Bitmap(w.Width,w.Height)){w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskQA.png"));}
+  }
+ }
+}
