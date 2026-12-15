@@ -27,9 +27,10 @@ partial class LogDesk {
    if(loading)return;
    poll.Stop();follow.Checked=false;sync.Checked=true;sync.Text="同步中";ticker.Start();Tail();TickViewer();
   });
+  main.Items.Remove(sync);main.Items.Insert(1,sync);
   sync.Checked=!testing;
   ticker.Tick+=delegate{TickViewer();};
-  VisibleChanged+=delegate{if(Visible&&sync.Checked){ticker.Start();TickViewer();}else ticker.Stop();};
+  VisibleChanged+=delegate{if(Visible&&sync.Checked){ticker.Start();TickViewer();}else {ticker.Stop();if(autoRead&&importer!=null)importer.CancelAsync();}};
   Resize+=delegate{if(WindowState==FormWindowState.Minimized&&autoRead&&importer!=null)importer.CancelAsync();};
   grid.MouseWheel+=(s,e)=>{if(sync.Checked&&e.Delta>0)PauseSync();};
   grid.MouseDown+=(s,e)=>{if(sync.Checked&&grid.HitTest(e.X,e.Y).RowIndex>=0)PauseSync();};

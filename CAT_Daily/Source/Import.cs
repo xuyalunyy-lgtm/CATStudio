@@ -30,11 +30,12 @@ partial class LogDesk {
   cancelImport=false;loading=true;importButton.Text="取消导入";if(!automatic)Tell("正在查找 LogViewer 当前页…");
   var worker=importer=new BackgroundWorker{WorkerReportsProgress=true,WorkerSupportsCancellation=true};
   var clock=Stopwatch.StartNew();
+  bool expired=false;
   var timeout=new Timer{Interval=30000};
   timeout.Tick+=delegate{
    timeout.Stop();
    if(importer==worker&&!IsDisposed){
-    cancelImport=true;worker.CancelAsync();loading=false;
+    expired=true;cancelImport=true;worker.CancelAsync();loading=false;
     Tell("LogViewer 读取超时，保留原日志。等待本次读取结束后可重试。");
     TraceImport("timeout",clock.ElapsedMilliseconds,0);
    }
@@ -47,19 +48,20 @@ partial class LogDesk {
   worker.RunWorkerCompleted+=(s,e)=>{
    bool cancel=cancelImport||e.Cancelled||e.Error is OperationCanceledException;
    timeout.Dispose();importer=null;worker.Dispose();if(IsDisposed)return;
-   loading=false;importButton.Text="导入 LogViewer";
+   if(!expired)loading=false;importButton.Text="导入 LogViewer";
    autoRead=false;
    if(automatic&&(!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
-   if(cancel){if(clock.ElapsedMilliseconds>=30000)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
+   if(cancel){if(expired)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
     if(!automatic||ticker.Interval<6000)TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
-    if(automatic)ticker.Interval=6000;
+    if(automatic){ticker.Interval=6000;ticker.Tag=true;}
     Tell(e.Error is InvalidDataException?e.Error.Message:"读取失败，请保持日志页打开，并确认助手与 CATStudio 权限一致。"+e.Error.Message);
     return;
    }
    ticker.Interval=2000;
    var next=(Page)e.Result;
-   if(next==page)return;
+   if(next==page){if(ticker.Tag!=null){ticker.Tag=null;Tell("LogViewer 已恢复同步，当前页 "+all.Count+" 条。");}return;}
+   ticker.Tag=null;
    bool keep=page!=null&&all==page.rows;
    TraceImport("ok",clock.ElapsedMilliseconds,next.rows.Count);
    page=next;

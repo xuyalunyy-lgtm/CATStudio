@@ -4,7 +4,16 @@
 
 CAT-History 保存源码、构建产物与配置快照，不包含原厂运行文件、个人收藏及抓包。请从此仓库编译，切勿将仓库中的启动器当作独立软件。
 
-在工程根目录执行 `powershell.exe -NoProfile -File .\CAT-History\Switch-Version.ps1 v1.8.1`。切换前退出程序，备份位于 CAT_Daily/Backups。回滚 v1.7.1 及以前版本会恢复旧版根目录启动方式，原厂程序恢复为 Exec/CATStudio.exe。切换脚本不修改现场工作区或日志。
+在工程根目录执行 `powershell.exe -NoProfile -File .\CAT-History\Switch-Version.ps1 v2.2`。切换前退出程序，备份位于 CAT_Daily/Backups。回滚 v1.7.1 及以前版本会恢复旧版根目录启动方式，原厂程序恢复为 Exec/CATStudio.exe。切换脚本不修改现场工作区或日志。
+
+## 当前用法
+
+- v1.9 仅从当前安装目录的 LogViewer 主表读取。抽查首、中、尾行与列名，页面不一致时保留上次结果。30 秒后取消并丢弃迟到结果。ViewerHealth.log 记录耗时、结果和条数，AppHealth.log 记录主窗口挂起和恢复。
+- v2.0 打开助手时自动同步当前页。每两秒抽查，追加时只解析新增行，每分钟完整校验。上翻或点行暂停，点击「继续同步」跟到末尾。Ctrl+I 完整重读当前页，读取中再次按下取消。切页会替换列表，未做跨页累积。
+- v2.1 查找支持 `APP & !DEBUG | MQTT`、`/timeout|失败/`，开头加等号按原文搜索。业务模式过滤常见底层消息，保留异常和警告。规则中的永久屏蔽优先于其他筛选，删除关键词即可解除，保存在本机 CAT_Daily/LogDesk.rules。
+- v2.2 选行展开详情，选中文字后右键可搜索、高亮或屏蔽。点击「详情」收起。导出位于「文件」，Ctrl+S 也可导出。
+
+## 历史版本
 
 - v1.0 共用 CAT-Tips.exe，原程序前台用 Ctrl+Shift+L，冲突时双击托盘图标。
 - v1.1 搜索和屏蔽按正文匹配。Ctrl+B 切换当前书签，折叠行标记首条。上下文清除筛选并定位。书签仅保留在当前数据中。
