@@ -28,7 +28,7 @@ partial class LogDesk:Form {
   }catch(Exception e){MessageBox.Show(e.Message,"打开日志目录");}
  }
  static ToolStripButton Btn(ToolStrip bar,string name,string tip,Action act){
-  var b=new ToolStripButton(name){ToolTipText=tip,AutoToolTip=false,Padding=new Padding(4,4,4,4)};
+  var b=new ToolStripButton(name){ToolTipText=tip,AutoToolTip=false,Padding=new Padding(3,4,3,4)};
   b.Click+=delegate{act();};bar.Items.Add(b);return b;
  }
  void Tell(string s){status.Text="  "+s;}
@@ -37,7 +37,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v1.6";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -46,27 +46,33 @@ partial class LogDesk:Form {
  }
 
  void SetupToolbar(){
-  foreach(var t in new[]{main,filter,review}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
+  foreach(var t in new[]{main,filter}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
   importButton=Btn(main,"导入当前页","Ctrl+I  读取 LogViewer 或 MiniViewer 当前页全部记录，替换助手视图",ImportPage);
   Disposed+=delegate{if(importer!=null)importer.CancelAsync();};
   Btn(main,"粘贴日志","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   Btn(main,"打开文本","Ctrl+O  支持 TXT、CSV、TSV、LOG",OpenLog);
+  SetupFollow();
   Btn(main,"日志目录","打开日常开发配置的抓包文件夹",Folder);
   main.Items.Add(new ToolStripSeparator());
   Btn(main,"上一异常","Shift+F2",()=>Jump(-1));Btn(main,"下一异常","F2  循环跳转红色或橙色记录",()=>Jump(1));
-  Btn(main,"复制正文","Ctrl+Shift+C  去除序号和时间，折叠行只复制一次",CopyBody);
-  Btn(main,"算时间差","按住 Ctrl 选两行，或选一个折叠组",Measure);
+  main.Items.Add(new ToolStripSeparator());
+  Btn(main,"复制选中","Ctrl+Shift+C   复制选中行的正文",CopyBody);
+  Btn(main,"复制结果","Ctrl+Shift+A   复制所有筛选结果的正文，含折叠行",CopyResults);
+  Btn(main,"导出","Ctrl+S   将筛选结果保存为文本文件",ExportResults);
+  main.Items.Add(new ToolStripSeparator());
   var fav=new ToolStripDropDownButton("AT 收藏"){Padding=new Padding(5,4,4,4)};
   Populate(fav);fav.DropDownOpening+=delegate{Populate(fav);};
   main.Items.Add(fav);
+  Btn(main,"时间差","按住 Ctrl 选两行，或选择一个折叠组",Measure);
   foreach(string title in new[]{"全部","APP","内核","网络","音频","AT","异常"}){
    int id=groups.Count;var b=Btn(filter,title,"按正文关键词筛选，不改变设备抓取",delegate{category=id;RefreshRows();});groups.Add(b);
   }
+  filter.Items.Add(new ToolStripSeparator());
   fold=Btn(filter,"合并重复","只合并相邻且正文完全相同的记录",delegate{RefreshRows();});fold.CheckOnClick=true;
-  filter.Items.Add(new ToolStripLabel("   查找 "));search.AutoSize=false;search.Width=154;filter.Items.Add(search);
+  filter.Items.Add(new ToolStripLabel("   查找 "));search.AutoSize=false;search.Width=130;filter.Items.Add(search);
   var delay=new Timer{Interval=220};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};filterDelay=delay;Disposed+=delegate{delay.Dispose();};
-  SetupReview(delay);SetupFollow();
-  Btn(filter,"清除","恢复全部分类并清空查找词",delegate{ResetFilters();RefreshRows();});
+  SetupReview(delay);
+  Btn(filter,"清空筛选","恢复全部分类，清空搜索、屏蔽和书签筛选",delegate{ResetFilters();RefreshRows();});
  }
 
  void SetupGrid(){
@@ -90,22 +96,24 @@ partial class LogDesk:Form {
    e.CellStyle.ForeColor=level==2?Color.DarkRed:level==1?Color.SaddleBrown:Color.FromArgb(31,49,60);};
   grid.SelectionChanged+=delegate{if(!changing&&grid.SelectedRows.Count==2)Measure();};
   grid.CellDoubleClick+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first!=g.last){fold.Checked=false;RefreshRows();FocusRow(spans.FindIndex(z=>z.first==g.first));}else Copy(all[g.first].body);};
-  var menu=new ContextMenuStrip();menu.Items.Add("复制正文",null,delegate{CopyBody();});menu.Items.Add("计算时间差",null,delegate{Measure();});menu.Items.Add("下一条异常",null,delegate{Jump(1);});grid.ContextMenuStrip=menu;
+  var menu=new ContextMenuStrip();menu.Items.Add("复制正文",null,delegate{CopyBody();});menu.Items.Add("计算时间差",null,delegate{Measure();});menu.Items.Add("下一条异常",null,delegate{Jump(1);});menu.Items.Add("切换书签   Ctrl+B",null,delegate{ToggleMark();});menu.Items.Add("查看上下文",null,delegate{ContextRows();});grid.ContextMenuStrip=menu;
   grid.CellMouseDown+=(s,e)=>{if(e.Button==MouseButtons.Right&&e.RowIndex>=0&&!grid.Rows[e.RowIndex].Selected)FocusRow(e.RowIndex);};
  }
 
  void SetupWindow(){
   empty.Dock=DockStyle.Fill;empty.TextAlign=ContentAlignment.MiddleCenter;empty.ForeColor=Color.FromArgb(25,97,110);empty.BackColor=Color.White;
-  empty.Text="在 LogViewer 或 MiniViewer 选好页面，点击「导入当前页」或按 Ctrl + I\r\n\r\n也可以拖入 TXT、CSV、TSV 或 LOG 文件";
   status.Dock=DockStyle.Bottom;status.Height=34;status.TextAlign=ContentAlignment.MiddleLeft;status.BackColor=Color.FromArgb(230,242,242);status.AutoEllipsis=true;
-  Controls.Add(empty);Controls.Add(grid);Controls.Add(review);Controls.Add(filter);Controls.Add(main);Controls.Add(status);SetupAppearance();
+  Controls.Add(empty);Controls.Add(grid);Controls.Add(filter);Controls.Add(main);Controls.Add(status);SetupAppearance();
   AllowDrop=true;DragEnter+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
   DragDrop+=(s,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(f!=null&&f.Length==1)ReadFile(f[0]);else Tell("一次请拖入一个文本文件。");};
   KeyDown+=(s,e)=>{
-   if(e.Control&&e.KeyCode==Keys.I)ImportPage();
+   if(e.KeyCode==Keys.Escape&&(search.Focused||exclude.Focused)){ResetFilters();RefreshRows();grid.Focus();}
+   else if(e.Control&&e.KeyCode==Keys.I)ImportPage();
    else if(e.Control&&e.KeyCode==Keys.B)ToggleMark();
-   else if(e.Control&&e.KeyCode==Keys.F)search.Focus();
+   else if(e.Control&&e.KeyCode==Keys.F){search.Focus();search.SelectAll();}
    else if(e.Control&&e.KeyCode==Keys.V&&!search.Focused&&!exclude.Focused)PasteLog();
+   else if(e.Control&&e.Shift&&e.KeyCode==Keys.A)CopyResults();
+   else if(e.Control&&e.KeyCode==Keys.S)ExportResults();
    else if(e.Control&&e.Shift&&e.KeyCode==Keys.C)CopyBody();
    else if(e.Control&&e.KeyCode==Keys.O)OpenLog();
    else if(e.KeyCode==Keys.F2)Jump(e.Shift?-1:1);
@@ -120,9 +128,15 @@ partial class LogDesk:Form {
   changing=true;
   UpdateGroups();
   grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
-  empty.Visible=all.Count==0;
+  empty.Visible=spans.Count==0;
+  empty.Text=all.Count==0?"导入当前页    Ctrl + I      ·      粘贴日志    Ctrl + V      ·      打开文件    Ctrl + O":"没有匹配的日志，点击「清空筛选」恢复全部记录";
   changing=false;
-  Tell(all.Count==0?"Ctrl + I 导入当前页   ·   Ctrl + V 粘贴   ·   AT 收藏只复制命令   ·   Esc "+(standalone?"最小化":"隐藏"):(follow.Checked?"跟随中 · ":"")+source+"    "+all.Count+" 条原始记录   /   显示 "+spans.Count+" 行    ·    红色异常，橙色提醒    ·    Ctrl 选两行算时间差    ·    双击复制或展开");
+  int errors=0,warnings=0,matched=0;
+  foreach(var g in spans){
+   int n=g.last-g.first+1;matched+=n;
+   if(all[g.first].level==2)errors+=n;else if(all[g.first].level==1)warnings+=n;
+  }
+  Tell(all.Count==0?"就绪    ·    可拖入 TXT、CSV、TSV 或 LOG":(follow.Checked?"跟随中 · ":"")+source+"     |     匹配 "+matched+" / "+all.Count+" 条"+(matched!=spans.Count?"   ·   折叠后 "+spans.Count+" 行":"")+"     |     错误 "+errors+"     警告 "+warnings+"     书签 "+marks.Count);
  }
  void FocusRow(int i){if(i<0||i>=spans.Count)return;grid.ClearSelection();grid.CurrentCell=grid[2,i];grid.Rows[i].Selected=true;}
  void Jump(int dir){

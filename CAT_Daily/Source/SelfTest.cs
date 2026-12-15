@@ -16,11 +16,20 @@ partial class LogDesk {
    CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");
+   w.search.Text="APP";w.RefreshRows();
+   using(var buffer=new StringWriter()){
+    WriteResults(buffer,w.ResultRows());
+    var again=Parse(buffer.ToString(),false);
+    if(again.Count!=3||again[1].no!="2"||again[2].no!="7"||again[1].ue!=data[1].ue)throw new Exception("filtered export");
+   }
+   w.search.Text="nomatch";w.RefreshRows();if(w.ReadyForResults())throw new Exception("empty filter");
+   w.ResetFilters();w.RefreshRows();w.FocusRow(0);
    w.ToggleMark();w.onlyMarks.Checked=true;w.RefreshRows();if(w.spans.Count!=1)throw new Exception("mark");
    w.FocusRow(0);w.ContextRows();if(w.spans.Count!=7||w.Current()!=0)throw new Exception("context");
    w.exclude.Text="APP";w.RefreshRows();if(w.spans.Count!=4)throw new Exception("exclude");
    w.ResetFilters();w.RefreshRows();
-   w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.PerformLayout();w.Refresh();using(var bmp=new Bitmap(w.Width,w.Height)){w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskQA.png"));}
+   w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.PerformLayout();w.Refresh();using(var bmp=new Bitmap(w.Width,w.Height)){w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskQA.png"));
+    w.dark=true;w.PaintTheme();w.Refresh();w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskDarkQA.png"));}
   }
  }
 }

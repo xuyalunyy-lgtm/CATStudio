@@ -4,18 +4,19 @@ using System.Windows.Forms;
 using System.Drawing;
 
 partial class LogDesk {
- readonly ToolStrip review=new ToolStrip();
- readonly ToolStripTextBox exclude=new ToolStripTextBox{AutoSize=false,Width=132};
+
+ readonly ToolStripTextBox exclude=new ToolStripTextBox{AutoSize=false,Width=110};
  readonly HashSet<int> marks=new HashSet<int>();
  ToolStripButton onlyMarks;
  void SetupReview(Timer delay){
-  review.Items.Add(new ToolStripLabel(" 屏蔽 "));
-  review.Items.Add(exclude);
+  filter.Items.Add(new ToolStripLabel(" 屏蔽 "));
+  filter.Items.Add(exclude);
+  filter.Items.Add(new ToolStripSeparator());
   exclude.TextChanged+=delegate{delay.Stop();delay.Start();};
-  Btn(review,"标记","Ctrl+B  切换当前记录的书签，折叠组标记首行",ToggleMark);
-  onlyMarks=Btn(review,"只看书签","与分类、搜索和屏蔽条件叠加",RefreshRows);
+  Btn(filter,"切换书签","Ctrl+B  切换当前记录的书签，折叠组标记首行",ToggleMark);
+  onlyMarks=Btn(filter,"只看书签","与分类、搜索和屏蔽条件叠加",RefreshRows);
   onlyMarks.CheckOnClick=true;
-  Btn(review,"上下文","回到原始列表并定位所选行",ContextRows);
+  Btn(filter,"上下文","回到原始列表并定位所选行",ContextRows);
  }
  int Current(){
   return grid.SelectedRows.Count==0||grid.CurrentCell==null?-1:spans[grid.CurrentCell.RowIndex].first;

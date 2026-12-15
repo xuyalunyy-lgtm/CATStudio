@@ -10,7 +10,7 @@ partial class LogDesk {
  ToolStripButton follow;
  readonly Timer poll=new Timer{Interval=1200};
  void SetupFollow(){
-  follow=Btn(review,"跟随文件","每 1.2 秒检查当前文本文件，更新后滚到末尾",delegate{
+  follow=Btn(main,"跟随文件","每 1.2 秒检查当前文本文件，更新后滚到末尾",delegate{
    if(follow.Checked&&currentFile==null){
     follow.Checked=false;Tell("请先打开或拖入文本文件。");return;
    }

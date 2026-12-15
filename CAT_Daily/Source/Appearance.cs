@@ -8,15 +8,18 @@ partial class LogDesk {
  bool dark;
  int points=10;
  Font bodyFont;
- ToolStripButton theme;
+ ToolStripMenuItem theme;
  static bool testing;
  static string settings {get{return Path.Combine(home,"LogDesk.settings");}}
  static Color Night=Color.FromArgb(29,36,45),PanelColor=Color.FromArgb(40,50,62);
  void SetupAppearance(){
-  theme=Btn(review,"深色","切换浅色或深色",()=>{dark=!dark;PaintTheme();});
-  Btn(review,"A−","缩小日志字体",()=>ResizeText(points-1));
-  Btn(review,"A+","放大日志字体",()=>ResizeText(points+1));
-  Btn(review,"重置布局","恢复默认大小、位置和列宽",delegate{
+  var view=new ToolStripDropDownButton("视图"){Alignment=ToolStripItemAlignment.Right,Padding=new Padding(5,4,4,4)};
+  main.Items.Add(view);
+  theme=new ToolStripMenuItem("深色模式",null,delegate{dark=!dark;PaintTheme();});
+  view.DropDownItems.Add(theme);
+  view.DropDownItems.Add("放大字体    A+",null,delegate{ResizeText(points+1);});
+  view.DropDownItems.Add("缩小字体    A−",null,delegate{ResizeText(points-1);});
+  view.DropDownItems.Add("重置布局",null,delegate{
    WindowState=FormWindowState.Normal;Size=new Size(1120,650);CenterToScreen();
    grid.Columns[0].Width=90;grid.Columns[1].Width=155;grid.Columns[3].Width=208;ResizeText(10);
   });
@@ -57,16 +60,41 @@ partial class LogDesk {
   }
   if(old!=null)old.Dispose();
  }
+ // 自绘选中和悬停底色，避免 Windows 浅色选中背景覆盖深色工具栏。
+ sealed class BarRenderer:ToolStripSystemRenderer {
+  readonly bool night;
+  public BarRenderer(bool dark){night=dark;}
+  protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){
+   using(var pen=new Pen(night?Color.FromArgb(61,77,89):Color.FromArgb(221,231,234)))
+    e.Graphics.DrawLine(pen,0,e.ToolStrip.Height-1,e.ToolStrip.Width,e.ToolStrip.Height-1);
+  }
+  protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e){
+   var b=(ToolStripButton)e.Item;
+   Color tone=b.Checked||b.ForeColor==Color.White?Color.FromArgb(0,108,112):b.Selected?(night?Color.FromArgb(55,78,92):Color.FromArgb(222,239,240)):e.ToolStrip.BackColor;
+   if(b.Pressed)tone=night?Color.FromArgb(39,90,100):Color.FromArgb(116,176,180);
+   using(var brush=new SolidBrush(tone))e.Graphics.FillRectangle(brush,0,0,b.Width,b.Height);
+  }
+  protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
+   var b=e.Item as ToolStripButton;
+   if(b!=null&&b.Checked)e.TextColor=Color.White;
+   else if(e.Item is ToolStripDropDownButton&&e.Item.Selected)e.TextColor=Color.Black;
+   base.OnRenderItemText(e);
+  }
+  protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){
+   e.ArrowColor=night&&!e.Item.Selected?Color.WhiteSmoke:Color.Black;base.OnRenderArrow(e);
+  }
+ }
  void PaintTheme(){
   theme.Checked=dark;
   Color fg=dark?Color.WhiteSmoke:Color.FromArgb(31,49,60),bg=dark?PanelColor:Color.White;
-  foreach(var strip in new[]{main,filter,review}){
-   strip.BackColor=bg;strip.ForeColor=fg;
+  foreach(var strip in new[]{main,filter}){
+   strip.Renderer=new BarRenderer(dark);strip.BackColor=bg;strip.ForeColor=fg;
    foreach(ToolStripItem item in strip.Items){
     item.ForeColor=fg;
     var text=item as ToolStripTextBox;if(text!=null)text.BackColor=dark?Night:Color.White;
    }
   }
+  importButton.BackColor=Color.FromArgb(0,108,112);importButton.ForeColor=Color.White;
   grid.BackgroundColor=empty.BackColor=dark?Night:Color.White;
   status.BackColor=grid.ColumnHeadersDefaultCellStyle.BackColor=dark?PanelColor:Color.FromArgb(230,242,242);
   status.ForeColor=empty.ForeColor=grid.ColumnHeadersDefaultCellStyle.ForeColor=fg;
@@ -76,7 +104,8 @@ partial class LogDesk {
  void UpdateGroups(){
   for(int i=0;i<groups.Count;i++){
    groups[i].Checked=i==category;
-   groups[i].ForeColor=i==category?Color.Teal:dark?Color.WhiteSmoke:Color.Black;
+   groups[i].ForeColor=i==category?Color.White:dark?Color.WhiteSmoke:Color.Black;
+   groups[i].BackColor=Color.Transparent;
   }
  }
  static void CheckAppearance(LogDesk w){
