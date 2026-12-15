@@ -88,7 +88,15 @@ class Tips:Form {
   try{using(Process p=Process.GetProcessById(pid))return p.ProcessName.Equals("CATStudio",StringComparison.OrdinalIgnoreCase)&&String.Equals(p.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase);}
   catch{return false;}
  }
- static bool Alive(){foreach(Process p in Process.GetProcessesByName("CATStudio"))using(p)if(IsCat(p.Id))return true;return false;}
+ readonly CatHealth health=new CatHealth();
+ bool Alive(){
+  foreach(Process p in Process.GetProcessesByName("CATStudio"))using(p){
+   if(!IsCat(p.Id))continue;
+   try{health.Observe(p);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+   return true;
+  }
+  return false;
+ }
  static string Class(IntPtr h){var s=new StringBuilder(128);GetClassName(h,s,128);return s.ToString();}
 
  [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out Rectangle r);
@@ -244,7 +252,7 @@ class Tips:Form {
   tray.ContextMenuStrip=cm;tray.Visible=true;Shortcuts();
   clock=new System.Windows.Forms.Timer{Interval=65};clock.Tick+=Tick;clock.Start();
  }
- protected override void Dispose(bool disposing){if(disposing){if(wakeWindow!=null)wakeWindow.Dispose();if(desk!=null)desk.Dispose();if(clock!=null)clock.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}if(strong!=null)strong.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){health.End();if(wakeWindow!=null)wakeWindow.Dispose();if(desk!=null)desk.Dispose();if(clock!=null)clock.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}if(strong!=null)strong.Dispose();}base.Dispose(disposing);}
  const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
  string Title{get{return (hint.Level==2?"危险  ｜  ":hint.Level==1?"注意  ｜  ":"")+hint.Title;}}
  string label="";
@@ -302,6 +310,7 @@ class Tips:Form {
  void Tick(object sender,EventArgs e){
   Shortcuts();DateTime now=DateTime.UtcNow;
   if((now-check).TotalSeconds>2){check=now;ignored=0;if(Alive())seen=true;else if(seen||(now-started).TotalSeconds>25){Application.ExitThread();return;}}
+  if(health.Hung){if(Visible)Hide();done=false;if(clock.Interval!=350)clock.Interval=350;return;}
   Point p=Cursor.Position;IntPtr w=WindowFromPoint(p);int id=Pid(w);
   if(paused||id!=Pid(GetForegroundWindow())||id==0||Control.MouseButtons!=MouseButtons.None){
    if(clock.Interval!=350)clock.Interval=350;

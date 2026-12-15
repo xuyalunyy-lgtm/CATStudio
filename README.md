@@ -2,7 +2,7 @@
 
 日常启动请用上一级工程目录的 CATStudio.exe 或 日志助手.exe。此仓库只保存增强组件、src 和配置快照，不含厂商运行库、抓包及个人收藏。请勿从这里直接运行 CATStudio.exe。
 
-在工程根目录执行 `powershell.exe -NoProfile -File .\CAT-History\Switch-Version.ps1 v1.7`。可将版本换为 baseline、v1.0、v1.1、v1.2、v1.3、v1.3.1、v1.4、v1.5、v1.6。退出程序后切换，每次备份被替换的组件至 CAT_Daily/Backups。切换不会覆盖现场配置或工作日志。baseline 早于结构整理，恢复原版的四个源码和两个旧组件。
+在工程根目录执行 `powershell.exe -NoProfile -File .\CAT-History\Switch-Version.ps1 v1.7.1`。可将版本换为 baseline、v1.0、v1.1、v1.2、v1.3、v1.3.1、v1.4、v1.5、v1.6、v1.7。退出程序后切换，每次备份被替换的组件至 CAT_Daily/Backups。切换不会覆盖现场配置或工作日志。baseline 早于结构整理，恢复原版的四个源码和两个旧组件。
 
 在 CAT-History 中修改 CAT_Daily/Source 后运行 .\CAT_Daily\Build.ps1 编译并自检。提交时包括编译产物。版本切换读取已打标签的快照。工程根目录中的同名源码为部署副本。
 
@@ -19,6 +19,9 @@
 - v1.6 「复制结果」复制所有筛选记录的正文，包含已折叠的重复行。Ctrl+Shift+C 只复制选中正文，Ctrl+Shift+A 复制结果，Ctrl+S 导出当前结果。导出为带序号和时间的 UTF-8 文本，制表符和行内换行会转为空格。「视图」里可切换主题、调整字号和重置布局。
 
 - v1.7 减少重复分类和表格重建。最小化或隐藏时暂停文件检查，恢复显示后自动跟进。搜索等待时间从 220 毫秒降至 130 毫秒。切换到其他应用后降低提示检测频率，快捷键独立响应。
+
+- v1.7.1 可用工程根目录的 CATStudio.exe 或 Exec 下的 CATStudio 增强版.exe 启动。若原版已在运行，可再次打开增强入口补启托盘服务。直接打开 Exec/CATStudio.exe 只启动原版。增强入口由版本切换脚本从同一启动器复制，回滚旧版本时自动移入备份。
+- 增强版托盘服务每约 2 秒检查 Windows 的窗口挂起状态，记录连接、无响应、恢复及监测结束到 CAT_Daily/AppHealth.log，超过 512 KiB 后只保留一个旧文件。观察时长从首次检测到无响应算起，短暂卡顿可能不会记录。只记进程指标与时间，不记录日志正文或设备数据。关闭提示进程即停止监测。
 
 ## 性能测试
 

@@ -28,6 +28,13 @@ class Launcher {
  }
  [STAThread] static int Main(){
   string root=AppDomain.CurrentDomain.BaseDirectory;
+  // 同一套启动逻辑供根目录和 Exec 入口共用，保留原厂程序的文件名及工作目录。
+  if(String.Equals(new DirectoryInfo(root).Name,"Exec",StringComparison.OrdinalIgnoreCase)
+     &&File.Exists(Path.Combine(root,@"..\CAT_Daily\CAT-Tips.exe")))
+   root=Path.GetFullPath(Path.Combine(root,".."));
+  if(!File.Exists(Path.Combine(root,@"CAT_Daily\CAT-Tips.exe"))){
+   MessageBox.Show("未找到同一工程的 CAT_Daily\\CAT-Tips.exe，请检查增强版目录。","CATStudio 增强版");return 1;
+  }
   bool first;
   using(var gate=new Mutex(true,@"Local\CATStudio_ChineseLauncher_31489",out first)){
    if(!first)return 0;
