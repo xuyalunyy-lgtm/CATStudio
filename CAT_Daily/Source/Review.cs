@@ -1,0 +1,36 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using System.Drawing;
+
+partial class LogDesk {
+ readonly ToolStrip review=new ToolStrip();
+ readonly ToolStripTextBox exclude=new ToolStripTextBox{AutoSize=false,Width=132};
+ readonly HashSet<int> marks=new HashSet<int>();
+ ToolStripButton onlyMarks;
+ void SetupReview(Timer delay){
+  review.Items.Add(new ToolStripLabel(" 屏蔽 "));
+  review.Items.Add(exclude);
+  exclude.TextChanged+=delegate{delay.Stop();delay.Start();};
+  Btn(review,"标记","Ctrl+B  切换当前记录的书签，折叠组标记首行",ToggleMark);
+  onlyMarks=Btn(review,"只看书签","与分类、搜索和屏蔽条件叠加",RefreshRows);
+  onlyMarks.CheckOnClick=true;
+  Btn(review,"上下文","回到原始列表并定位所选行",ContextRows);
+ }
+ int Current(){
+  return grid.SelectedRows.Count==0||grid.CurrentCell==null?-1:spans[grid.CurrentCell.RowIndex].first;
+ }
+ void ToggleMark(){
+  int i=Current();if(i<0){Tell("请先选择日志。");return;}
+  if(!marks.Add(i))marks.Remove(i);
+  RefreshRows();FocusRow(spans.FindIndex(g=>g.first==i));
+ }
+ void ResetFilters(){
+  category=0;search.Clear();exclude.Clear();onlyMarks.Checked=false;
+ }
+ void ContextRows(){
+  int i=Current();if(i<0){Tell("请先选择日志。");return;}
+  ResetFilters();fold.Checked=false;RefreshRows();FocusRow(i);
+  if(grid.Visible)grid.FirstDisplayedScrollingRowIndex=Math.Max(0,i-5);
+ }
+}

@@ -10,7 +10,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.VisualBasic.FileIO;
 
-class LogDesk:Form {
+partial class LogDesk:Form {
  class Row {
   public string no,ue,body,pc;
   public int kind,level;
@@ -100,13 +100,15 @@ class LogDesk:Form {
   if(ms<0)return "时间倒退，请核对复位或跨日";
   return ms.ToString("0.###")+" ms";
  }
- static List<Span> Group(List<Row> all,int category,string search,bool fold){
+ static List<Span> Group(List<Row> all,int category,string search,bool fold,string skip="",HashSet<int> marked=null,bool only=false){
   var result=new List<Span>();Span prev=null;
   for(int i=0;i<all.Count;i++){
    Row r=all[i];
+   if(skip.Length>0&&r.body.IndexOf(skip,StringComparison.OrdinalIgnoreCase)>=0)continue;
+   if(only&&!marked.Contains(i))continue;
    if(category==6?r.level==0:category>0&&(r.kind&(1<<(category-1)))==0)continue;
    if(search!=""&&r.body.IndexOf(search,StringComparison.OrdinalIgnoreCase)<0)continue;
-   if(fold&&prev!=null&&prev.last==i-1&&r.body==all[prev.last].body){prev.last=i;continue;}
+   if(fold&&(marked==null||(!marked.Contains(i)&&!marked.Contains(i-1)))&&prev!=null&&prev.last==i-1&&r.body==all[prev.last].body){prev.last=i;continue;}
    result.Add(prev=new Span(i));
   }
   return result;
@@ -190,7 +192,7 @@ class LogDesk:Form {
   standalone=separate;
   Text="CATStudio  ·  日志助手";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
-  foreach(var t in new[]{main,filter}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
+  foreach(var t in new[]{main,filter,review}){t.Font=Font;t.GripStyle=ToolStripGripStyle.Hidden;t.RenderMode=ToolStripRenderMode.System;t.Padding=new Padding(6,3,3,3);t.BackColor=Color.White;}
   Btn(main,"粘贴日志","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   Btn(main,"打开文本","Ctrl+O  支持 TXT、CSV、TSV、LOG",OpenLog);
   Btn(main,"日志目录","打开日常开发配置的抓包文件夹",Folder);
@@ -206,8 +208,9 @@ class LogDesk:Form {
   }
   fold=Btn(filter,"合并重复","只合并相邻且正文完全相同的记录",delegate{RefreshRows();});fold.CheckOnClick=true;
   filter.Items.Add(new ToolStripLabel("   查找 "));search.AutoSize=false;search.Width=154;filter.Items.Add(search);
-  var delay=new Timer{Interval=220};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};Disposed+=delegate{delay.Dispose();};
-  Btn(filter,"清除","恢复全部分类并清空查找词",delegate{category=0;search.Clear();RefreshRows();});
+  var delay=new Timer{Interval=220};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};filterDelay=delay;Disposed+=delegate{delay.Dispose();};
+  SetupReview(delay);
+  Btn(filter,"清除","恢复全部分类并清空查找词",delegate{ResetFilters();RefreshRows();});
   grid.Dock=DockStyle.Fill;grid.ReadOnly=true;grid.VirtualMode=true;grid.AllowUserToAddRows=false;grid.AllowUserToDeleteRows=false;
   grid.RowHeadersVisible=false;grid.SelectionMode=DataGridViewSelectionMode.FullRowSelect;grid.MultiSelect=true;grid.BackgroundColor=Color.White;
   grid.BorderStyle=BorderStyle.None;grid.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;grid.GridColor=Color.FromArgb(231,237,240);grid.RowTemplate.Height=28;
@@ -218,9 +221,9 @@ class LogDesk:Form {
   }
   grid.Columns[2].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;
   grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];var r=all[g.first];
-   e.Value=e.ColumnIndex==0?r.no:e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:(g.first==g.last?"":"×"+(g.last-g.first+1)+"   ")+r.body;};
+   e.Value=e.ColumnIndex==0?(marks.Contains(g.first)?"★ ":"")+r.no:e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:(g.first==g.last?"":"×"+(g.last-g.first+1)+"   ")+r.body;};
   grid.CellFormatting+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;int level=all[spans[e.RowIndex].first].level;
-   e.CellStyle.BackColor=level==2?Color.MistyRose:level==1?Color.Cornsilk:Color.White;
+   e.CellStyle.BackColor=level==2?Color.MistyRose:level==1?Color.Cornsilk:search.Text.Trim().Length>0?Color.LightCyan:Color.White;
    e.CellStyle.ForeColor=level==2?Color.DarkRed:level==1?Color.SaddleBrown:Color.FromArgb(31,49,60);};
   grid.SelectionChanged+=delegate{if(!changing&&grid.SelectedRows.Count==2)Measure();};
   grid.CellDoubleClick+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first!=g.last){fold.Checked=false;RefreshRows();FocusRow(spans.FindIndex(z=>z.first==g.first));}else Copy(all[g.first].body);};
@@ -229,12 +232,13 @@ class LogDesk:Form {
   empty.Dock=DockStyle.Fill;empty.TextAlign=ContentAlignment.MiddleCenter;empty.ForeColor=Color.FromArgb(25,97,110);empty.BackColor=Color.White;
   empty.Text="在 MiniViewer 或 LogViewer 复制日志，回到这里按 Ctrl + V\r\n\r\n也可以拖入 TXT、CSV、TSV 或 LOG 文件";
   status.Dock=DockStyle.Bottom;status.Height=34;status.TextAlign=ContentAlignment.MiddleLeft;status.BackColor=Color.FromArgb(230,242,242);status.AutoEllipsis=true;
-  Controls.Add(empty);Controls.Add(grid);Controls.Add(filter);Controls.Add(main);Controls.Add(status);
+  Controls.Add(empty);Controls.Add(grid);Controls.Add(review);Controls.Add(filter);Controls.Add(main);Controls.Add(status);
   AllowDrop=true;DragEnter+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
   DragDrop+=(s,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(f!=null&&f.Length==1)ReadFile(f[0]);else Tell("一次请拖入一个文本文件。");};
   KeyDown+=(s,e)=>{
-   if(e.Control&&e.KeyCode==Keys.F)search.Focus();
-   else if(e.Control&&e.KeyCode==Keys.V&&!search.Focused)PasteLog();
+   if(e.Control&&e.KeyCode==Keys.B)ToggleMark();
+   else if(e.Control&&e.KeyCode==Keys.F)search.Focus();
+   else if(e.Control&&e.KeyCode==Keys.V&&!search.Focused&&!exclude.Focused)PasteLog();
    else if(e.Control&&e.Shift&&e.KeyCode==Keys.C)CopyBody();
    else if(e.Control&&e.KeyCode==Keys.O)OpenLog();
    else if(e.KeyCode==Keys.F2)Jump(e.Shift?-1:1);
@@ -244,10 +248,12 @@ class LogDesk:Form {
   RefreshRows();
  }
 
+ Timer filterDelay;
  void RefreshRows(){
+  filterDelay.Stop();
   changing=true;
   for(int i=0;i<groups.Count;i++){groups[i].Checked=i==category;groups[i].ForeColor=i==category?Color.Teal:Color.Black;}
-  grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
+  grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
   empty.Visible=all.Count==0;
   changing=false;
   Tell(all.Count==0?"只分析手动导入的文本   ·   AT 收藏只复制命令   ·   Esc "+(standalone?"最小化":"隐藏"):source+"    "+all.Count+" 条原始记录   /   显示 "+spans.Count+" 行    ·    红色异常，橙色提醒    ·    Ctrl 选两行算时间差    ·    双击复制或展开");
@@ -288,7 +294,7 @@ class LogDesk:Form {
   worker.RunWorkerCompleted+=(s,e)=>{
    worker.Dispose();if(IsDisposed)return;loading=false;
    if(e.Error!=null){Tell(e.Error.Message);return;}
-   changing=true;grid.RowCount=0;all=(List<Row>)e.Result;source=name;category=0;search.Clear();RefreshRows();grid.Focus();
+   changing=true;grid.RowCount=0;all=(List<Row>)e.Result;source=name;marks.Clear();ResetFilters();RefreshRows();grid.Focus();
   };worker.RunWorkerAsync();
  }
  public static void Check(){
@@ -302,6 +308,10 @@ class LogDesk:Form {
    w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");
+   w.ToggleMark();w.onlyMarks.Checked=true;w.RefreshRows();if(w.spans.Count!=1)throw new Exception("mark");
+   w.FocusRow(0);w.ContextRows();if(w.spans.Count!=7||w.Current()!=0)throw new Exception("context");
+   w.exclude.Text="APP";w.RefreshRows();if(w.spans.Count!=4)throw new Exception("exclude");
+   w.ResetFilters();w.RefreshRows();
    w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.PerformLayout();w.Refresh();using(var bmp=new Bitmap(w.Width,w.Height)){w.DrawToBitmap(bmp,new Rectangle(Point.Empty,w.Size));bmp.Save(Path.Combine(Path.GetTempPath(),"CATDeskQA.png"));}
   }
  }
