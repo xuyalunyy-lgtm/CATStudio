@@ -209,7 +209,7 @@ partial class LogDesk:Form {
   fold=Btn(filter,"合并重复","只合并相邻且正文完全相同的记录",delegate{RefreshRows();});fold.CheckOnClick=true;
   filter.Items.Add(new ToolStripLabel("   查找 "));search.AutoSize=false;search.Width=154;filter.Items.Add(search);
   var delay=new Timer{Interval=220};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};filterDelay=delay;Disposed+=delegate{delay.Dispose();};
-  SetupReview(delay);
+  SetupReview(delay);SetupFollow();
   Btn(filter,"清除","恢复全部分类并清空查找词",delegate{ResetFilters();RefreshRows();});
   grid.Dock=DockStyle.Fill;grid.ReadOnly=true;grid.VirtualMode=true;grid.AllowUserToAddRows=false;grid.AllowUserToDeleteRows=false;
   grid.RowHeadersVisible=false;grid.SelectionMode=DataGridViewSelectionMode.FullRowSelect;grid.MultiSelect=true;grid.BackgroundColor=Color.White;
@@ -256,7 +256,7 @@ partial class LogDesk:Form {
   grid.RowCount=0;spans=Group(all,category,search.Text.Trim(),fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);grid.RowCount=spans.Count;grid.ClearSelection();
   empty.Visible=all.Count==0;
   changing=false;
-  Tell(all.Count==0?"只分析手动导入的文本   ·   AT 收藏只复制命令   ·   Esc "+(standalone?"最小化":"隐藏"):source+"    "+all.Count+" 条原始记录   /   显示 "+spans.Count+" 行    ·    红色异常，橙色提醒    ·    Ctrl 选两行算时间差    ·    双击复制或展开");
+  Tell(all.Count==0?"支持粘贴或跟随文本文件   ·   AT 收藏只复制命令   ·   Esc "+(standalone?"最小化":"隐藏"):(follow.Checked?"跟随中 · ":"")+source+"    "+all.Count+" 条原始记录   /   显示 "+spans.Count+" 行    ·    红色异常，橙色提醒    ·    Ctrl 选两行算时间差    ·    双击复制或展开");
  }
  void FocusRow(int i){if(i<0||i>=spans.Count)return;grid.ClearSelection();grid.CurrentCell=grid[2,i];grid.Rows[i].Selected=true;}
  void Jump(int dir){
@@ -283,18 +283,18 @@ partial class LogDesk:Form {
   string ext=Path.GetExtension(path).ToLowerInvariant();
   if(!new[]{".csv",".tsv",".txt",".log"}.Contains(ext))throw new Exception("仅支持日志文本。请用 CATStudio 打开二进制抓包，再复制已解码的行。");
   if(new FileInfo(path).Length>32000000)throw new Exception("文件超过 32 MB，请选取需要分析的片段。");
-  string t;try{t=File.ReadAllText(path,new UTF8Encoding(false,true));}catch(DecoderFallbackException){t=File.ReadAllText(path,Encoding.GetEncoding(936));}
+  string t=Snapshot(path);
   if(t.Contains('\0'))throw new Exception("文件疑似二进制，无法直接显示。");
   return Parse(t,ext==".csv");
  }
- void ReadFile(string path){LoadRows(()=>ReadText(path),Path.GetFileName(path));}
- void LoadRows(Func<List<Row>> run,string name){
+ 
+ void LoadRows(Func<List<Row>> run,string name,string path=null,bool update=false,Action success=null){
   if(loading)return;loading=true;Tell("正在读取 "+name+" …");
   var worker=new System.ComponentModel.BackgroundWorker();worker.DoWork+=(s,e)=>e.Result=run();
   worker.RunWorkerCompleted+=(s,e)=>{
    worker.Dispose();if(IsDisposed)return;loading=false;
    if(e.Error!=null){Tell(e.Error.Message);return;}
-   changing=true;grid.RowCount=0;all=(List<Row>)e.Result;source=name;marks.Clear();ResetFilters();RefreshRows();grid.Focus();
+   if(success!=null)success();ApplyRows((List<Row>)e.Result,name,path,update);
   };worker.RunWorkerAsync();
  }
  public static void Check(){
@@ -305,7 +305,7 @@ partial class LogDesk:Form {
   if(Parse("序号,设备时间,日志正文,电脑时间\n1,10:00:00,\"你好,世界\",12:00:00",true)[0].body!="你好,世界")throw new Exception("csv");
   if(Parse("1  111:45.214.019  日志正文  26-12-14 18:31:41.574",false)[0].body!="日志正文")throw new Exception("space");
   using(var w=new LogDesk()){
-   w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
+   CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");
    w.ToggleMark();w.onlyMarks.Checked=true;w.RefreshRows();if(w.spans.Count!=1)throw new Exception("mark");

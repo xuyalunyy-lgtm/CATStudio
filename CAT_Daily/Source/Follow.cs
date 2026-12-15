@@ -1,0 +1,80 @@
+﻿using System;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using System.Collections.Generic;
+
+partial class LogDesk {
+ string currentFile;
+ long lastWrite,lastLength;
+ ToolStripButton follow;
+ readonly Timer poll=new Timer{Interval=1200};
+ void SetupFollow(){
+  follow=Btn(review,"跟随文件","每 1.2 秒检查当前文本文件，更新后滚到末尾",delegate{
+   if(follow.Checked&&currentFile==null){
+    follow.Checked=false;Tell("请先打开或拖入文本文件。");return;
+   }
+   poll.Enabled=follow.Checked;
+   if(follow.Checked)CheckFile();else Tell("已暂停跟随。");
+  });
+  follow.CheckOnClick=true;
+  poll.Tick+=delegate{CheckFile();};
+  Disposed+=delegate{poll.Dispose();};
+ }
+ void CheckFile(){
+  if(loading||currentFile==null||!follow.Checked||!Visible)return;
+  try{
+   var info=new FileInfo(currentFile);
+   if(!info.Exists){Tell("等待文件重新出现…");return;}
+   if(info.Length!=lastLength||info.LastWriteTimeUtc.Ticks!=lastWrite)ReadFile(currentFile,true);
+  }catch(Exception e){Tell(e.Message);}
+ }
+ // 允许写入程序继续追加或轮转。每次仅读取打开时的长度。
+ static string Snapshot(string path){
+  byte[] bytes;
+  using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
+   long size=stream.Length;
+   if(size>32000000)throw new IOException("文件超过 32 MB，请选取需要分析的片段。");
+   bytes=new byte[(int)size];int offset=0;
+   while(offset<bytes.Length){
+    int n=stream.Read(bytes,offset,bytes.Length-offset);
+    if(n==0)throw new IOException("文件发生变化，请重试。");
+    offset+=n;
+   }
+  }
+  try{using(var r=new StreamReader(new MemoryStream(bytes),new UTF8Encoding(false,true),true))return r.ReadToEnd();}
+  catch(DecoderFallbackException){return Encoding.GetEncoding(936).GetString(bytes);}
+ }
+ void ReadFile(string path,bool update=false){
+  if(loading)return;
+  long stamp=0,size=0;
+  LoadRows(delegate{
+   var info=new FileInfo(path);stamp=info.LastWriteTimeUtc.Ticks;size=info.Length;
+   return ReadText(path);
+  },Path.GetFileName(path),path,update,delegate{lastWrite=stamp;lastLength=size;});
+ }
+ void ApplyRows(List<Row> next,string name,string path,bool update){
+  changing=true;grid.RowCount=0;
+  if(update){
+   marks.RemoveWhere(i=>i>=next.Count||next[i].no!=all[i].no||next[i].body!=all[i].body||next[i].ue!=all[i].ue||next[i].pc!=all[i].pc);
+  }else{
+   poll.Stop();follow.Checked=false;marks.Clear();ResetFilters();
+  }
+  all=next;source=name;currentFile=path;RefreshRows();
+  if(!update)grid.Focus();
+  else if(follow.Checked&&spans.Count>0&&grid.Visible)grid.FirstDisplayedScrollingRowIndex=spans.Count-1;
+ }
+ static void CheckFollow(LogDesk w){
+  string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".log");
+  try{
+   using(var writer=new StreamWriter(path,false,new UTF8Encoding(false))){
+    writer.WriteLine("APP 第一行");writer.Flush();
+    w.ApplyRows(ReadText(path),"test",path,false);w.FocusRow(0);w.ToggleMark();w.search.Text="APP";
+    writer.WriteLine("APP 第二行");writer.Flush();w.ApplyRows(ReadText(path),"test",path,true);
+    if(w.spans.Count!=2||!w.marks.Contains(0)||w.search.Text!="APP")throw new Exception("follow");
+   }
+   File.WriteAllText(path,"reset");w.ApplyRows(ReadText(path),"test",path,true);
+   if(w.marks.Count!=0||w.spans.Count!=0)throw new Exception("truncate");
+  }finally{File.Delete(path);}
+ }
+}
