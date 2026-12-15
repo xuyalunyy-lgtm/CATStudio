@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v2.0";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v2.1";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -73,7 +73,7 @@ partial class LogDesk:Form {
   fold=Btn(filter,"合并重复","只合并相邻且正文完全相同的记录",delegate{RefreshRows();});fold.CheckOnClick=true;
   filter.Items.Add(new ToolStripLabel("   查找 "));search.AutoSize=false;search.Width=130;filter.Items.Add(search);
   var delay=new Timer{Interval=130};delay.Tick+=delegate{delay.Stop();RefreshRows();};search.TextChanged+=delegate{delay.Stop();delay.Start();};filterDelay=delay;Disposed+=delegate{delay.Dispose();};
-  SetupReview(delay);
+  SetupReview(delay);SetupRules();
   Btn(filter,"清空筛选","恢复全部分类，清空搜索、屏蔽和书签筛选",delegate{ResetFilters();RefreshRows();});
  }
 
@@ -90,6 +90,8 @@ partial class LogDesk:Form {
   grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first>=all.Count)return;var r=all[g.first];
    e.Value=e.ColumnIndex==0?(marks.Count!=0&&marks.Contains(g.first)?"★ "+r.no:r.no):e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:g.first==g.last?r.body:"×"+(g.last-g.first+1)+"   "+r.body;};
   grid.CellFormatting+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count||spans[e.RowIndex].first>=all.Count)return;int level=all[spans[e.RowIndex].first].level;
+   int tint=level==0?Tint(all[spans[e.RowIndex].first].body):-1;
+   if(tint>=0){e.CellStyle.BackColor=colors[tint];e.CellStyle.ForeColor=Color.Black;return;}
    if(dark){
     e.CellStyle.BackColor=level==2?Color.FromArgb(81,38,48):level==1?Color.FromArgb(73,54,28):highlight?Color.FromArgb(19,69,78):Night;
     e.CellStyle.ForeColor=level==2?Color.LightPink:level==1?Color.Wheat:Color.WhiteSmoke;return;
@@ -131,7 +133,10 @@ partial class LogDesk:Form {
   UpdateGroups();
   string query=search.Text.Trim();
   highlight=query.Length!=0;
-  var next=Group(all,category,query,fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked);
+  var next=new List<Span>();string problem=null;
+  try{next=FilterRows(query);}
+  catch(ArgumentException){problem="查找语法有误，请检查 &、|、! 或 /正则/。";}
+  catch(RegexMatchTimeoutException){problem="正则查找超时，请简化表达式。";}
   // 同样行数或小幅追加可复用虚拟表格，避免每次销毁整张表。
   if(grid.RowCount>next.Count||grid.RowCount>0&&grid.Rows.SharedRow(0).Height!=grid.RowTemplate.Height)grid.RowCount=0;
   spans=next;
@@ -146,6 +151,7 @@ partial class LogDesk:Form {
    int n=g.last-g.first+1;matched+=n;
    if(all[g.first].level==2)errors+=n;else if(all[g.first].level==1)warnings+=n;
   }
+  if(problem!=null){empty.Text=problem;Tell(problem);return;}
   Tell(all.Count==0?"就绪    ·    可拖入 TXT、CSV、TSV 或 LOG":(follow.Checked?"跟随中 · ":"")+source+"     |     匹配 "+matched+" / "+all.Count+" 条"+(matched!=spans.Count?"   ·   折叠后 "+spans.Count+" 行":"")+"     |     错误 "+errors+"     警告 "+warnings+"     书签 "+marks.Count);
  }
  void FocusRow(int i){if(i<0||i>=spans.Count)return;grid.ClearSelection();grid.CurrentCell=grid[2,i];grid.Rows[i].Selected=true;}

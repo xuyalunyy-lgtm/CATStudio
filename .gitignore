@@ -1,4 +1,4 @@
-﻿/CAT-History/
+/CAT-History/
 /*.bundle
 /Drivers/
 /LIB/
@@ -25,3 +25,4 @@
 *.pcap*
 *.pkt
 *.bak
+/CAT_Daily/LogDesk.rules

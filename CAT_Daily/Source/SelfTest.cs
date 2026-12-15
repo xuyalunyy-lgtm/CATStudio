@@ -18,7 +18,7 @@ partial class LogDesk {
   var repeated=Parse("OK\nOK\nOK\nWARN\nWARN",false);
   var parts=Group(repeated,0,"",true);
   if(parts.Count!=2||parts[0].last!=2||parts[1].last!=4)throw new Exception("fold range");
-  testing=true;using(var w=new LogDesk()){CheckAppearance(w);
+  testing=true;using(var w=new LogDesk()){CheckAppearance(w);CheckRules(w);
    CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");

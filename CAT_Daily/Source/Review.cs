@@ -27,11 +27,11 @@ partial class LogDesk {
   RefreshRows();FocusRow(spans.FindIndex(g=>g.first==i));
  }
  void ResetFilters(){
-  category=0;search.Clear();exclude.Clear();onlyMarks.Checked=false;
+  business.Checked=false;category=0;search.Clear();exclude.Clear();onlyMarks.Checked=false;
  }
  void ContextRows(){
   int i=Current();if(i<0){Tell("请先选择日志。");return;}
-  ResetFilters();fold.Checked=false;RefreshRows();FocusRow(i);
-  if(grid.Visible)grid.FirstDisplayedScrollingRowIndex=Math.Max(0,i-5);
+  ResetFilters();fold.Checked=false;RefreshRows();FocusRow(spans.FindIndex(g=>g.first==i));
+  if(grid.Visible&&Current()>=0)grid.FirstDisplayedScrollingRowIndex=Math.Max(0,grid.CurrentCell.RowIndex-5);
  }
 }
