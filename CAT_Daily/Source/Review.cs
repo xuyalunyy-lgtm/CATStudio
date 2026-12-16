@@ -27,16 +27,16 @@ partial class LogDesk {
   RefreshRows();FocusRow(spans.FindIndex(g=>g.first==i));
  }
  void ResetFilters(){
-  business.Checked=false;category=0;search.Clear();exclude.Clear();onlyMarks.Checked=false;
+  keyOnly.Checked=false;business.Checked=false;category=0;search.Clear();exclude.Clear();onlyMarks.Checked=false;
  }
  void ContextRows(){
   int i=Current();if(i<0){Tell("请先选择日志。");return;}
   if(sync.Checked)PauseSync();
   int group=category,top=grid.FirstDisplayedScrollingRowIndex;
   string query=search.Text,skip=exclude.Text;
-  bool marked=onlyMarks.Checked,quiet=business.Checked,merged=fold.Checked;
-  if(group!=0||query!=""||skip!=""||marked||quiet||merged)restoreView=delegate{
-   category=group;search.Text=query;exclude.Text=skip;onlyMarks.Checked=marked;business.Checked=quiet;fold.Checked=merged;
+  bool keys=keyOnly.Checked,marked=onlyMarks.Checked,quiet=business.Checked,merged=fold.Checked;
+  if(keys||group!=0||query!=""||skip!=""||marked||quiet||merged)restoreView=delegate{
+   keyOnly.Checked=keys;category=group;search.Text=query;exclude.Text=skip;onlyMarks.Checked=marked;business.Checked=quiet;fold.Checked=merged;
    RefreshRows();FocusRow(spans.FindIndex(g=>g.first<=i&&i<=g.last));
    if(grid.Visible&&top>=0&&top<spans.Count)grid.FirstDisplayedScrollingRowIndex=top;
   };

@@ -70,6 +70,13 @@ partial class LogDesk {
    w.FocusRow(0);w.ContextRows();if(w.spans.Count!=7||w.Current()!=0)throw new Exception("context");
    w.exclude.Text="APP";w.RefreshRows();if(w.spans.Count!=4)throw new Exception("exclude");
    w.ResetFilters();w.RefreshRows();
+   if(IssueKind(data[2])!="TLS"||IssueKind(data[3])!="音频"||IssueKind(data[5])!="内核")throw new Exception("category");
+   var sample=new System.Collections.Generic.List<Span>{new Span(0),new Span(1),new Span(2),new Span(3)};
+   string summary=w.IntervalText(sample);
+   if(!summary.Contains("2/3")||!summary.Contains("平均 150")||!summary.Contains("最长 200"))throw new Exception(summary);
+   w.rules=DecodeRules(new[]{"1\tAT+CSQ"});w.keyOnly.PerformClick();
+   if(w.spans.Count!=5||w.spans[0].first!=0)throw new Exception("key rows");
+   w.rules=DecodeRules(new string[0]);w.ResetFilters();w.RefreshRows();
    w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();w.timeline.PerformClick();
    if(w.events.Count!=3)throw new Exception("timeline");
    w.search.Text="panic";w.RefreshRows();w.LocateIssue(0);

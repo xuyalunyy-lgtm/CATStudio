@@ -13,13 +13,14 @@ class TestView {
   var f=new Form{Text="ASR CATStudio 3.1.4.89 - LogViewer",StartPosition=FormStartPosition.Manual,Location=new Point(-19000,-19000),ShowInTaskbar=true,Size=new Size(900,600)};
   var l=new ListView{Dock=DockStyle.Fill,View=View.Details,VirtualMode=true,VirtualListSize=1000,FullRowSelect=true};
   foreach(string title in new[]{"Index","Data","Length","PC Time Stamp","UE Time Stamp"})l.Columns.Add(title,150);
+  int offset=5001;
   bool shrunk=false;
   l.RetrieveVirtualItem+=(s,e)=>{
    if(!shrunk&&e.ItemIndex==120&&File.Exists(args[0]+".shrink")){
     shrunk=true;
     f.BeginInvoke(new Action(()=>{l.VirtualListSize=47;File.WriteAllText(args[0]+".changed","1");}));
    }
-   e.Item=new ListViewItem(new[]{(e.ItemIndex+5001).ToString(),"APP 中文, test: "+e.ItemIndex+" ERROR","36","12:00:00.011","12:00:00.010"});
+   e.Item=new ListViewItem(new[]{(e.ItemIndex+offset).ToString(),"APP 中文, test: "+e.ItemIndex+" ERROR","36","12:00:00.011","12:00:00.010"});
   };
   // 与主表同时存在的辅助表和 MiniViewer，均带 Index 和 Data。
   var aux=new ListView{Dock=DockStyle.Bottom,Height=76,View=View.Details};
@@ -38,6 +39,9 @@ class TestView {
     File.WriteAllText(args[0]+".awake","1");
    }
    if(File.Exists(args[0]+".append")&&l.VirtualListSize==1000){l.VirtualListSize=1001;File.WriteAllText(args[0]+".grown","1");}
+   if(offset==5001&&File.Exists(args[0]+".flip")){
+    offset=9001;l.Invalidate();File.WriteAllText(args[0]+".flipped","1");
+   }
    if(File.Exists(args[0]+".mini")){
     switcher.Stop();f.Text="ASR CATStudio 3.1.4.89 - MiniViewer";l.Hide();aux.Hide();File.WriteAllText(args[0]+".ready","1");
    }
@@ -134,6 +138,14 @@ partial class LogDesk{
    while(w.loading&&sw.ElapsedMilliseconds<8000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    if(w.loading||!System.IO.File.Exists(flag+".changed")||w.all.Count!=47||w.all[46].no!="5047")throw new Exception("page shrink: "+w.status.Text);
    Console.WriteLine("page shrink 1001 to 47 OK");
+   w.across.PerformClick();System.IO.File.WriteAllText(flag+".flip","1");
+   sw.Restart();while(!System.IO.File.Exists(flag+".flipped")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
+   w.importButton.PerformClick();
+   while(w.loading&&sw.ElapsedMilliseconds<5500){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   w.search.Text="test: 23 ";w.RefreshRows();
+   if(w.spans.Count!=2||w.all.Count!=94||w.all[47].no!="9001")throw new Exception("multi-page search");
+   w.ResetFilters();w.RefreshRows();
+   Console.WriteLine("two pages, two matches OK");
    string local=flag+".txt";
    System.IO.File.WriteAllText(local,"APP manual");
    w.sync.PerformClick();
@@ -141,7 +153,7 @@ partial class LogDesk{
    w.ReadFile(local);
    sw.Restart();
    while((w.loading||w.importer!=null||w.readingText)&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
-   if(w.sync.Checked||w.loading||w.importer!=null||w.all.Count!=1||w.all[0].body!="APP manual")throw new Exception("manual input race");
+   if(w.across.Checked||w.history.Count!=0||w.sync.Checked||w.loading||w.importer!=null||w.all.Count!=1||w.all[0].body!="APP manual")throw new Exception("manual input race");
    Console.WriteLine("manual file wins pending sync OK");
    w.follow.PerformClick();w.Hide();Application.DoEvents();
    if(w.poll.Enabled||w.ticker.Enabled)throw new Exception("hidden file timer");

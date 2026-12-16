@@ -153,8 +153,8 @@ partial class LogDesk {
   if(ms<0)return "时间倒退，请核对复位或跨日";
   return ms.ToString("0.###")+" ms";
  }
- static List<Span> Group(List<Row> all,int category,string search,bool fold,string skip="",HashSet<int> marked=null,bool only=false,Func<Row,bool> accept=null,System.Collections.BitArray selected=null){
-  bool filtered=selected!=null||accept!=null||category!=0||search.Length!=0||skip.Length!=0||only||fold;
+ static List<Span> Group(List<Row> all,int category,string search,bool fold,string skip="",HashSet<int> marked=null,bool only=false,Func<Row,bool> accept=null,System.Collections.BitArray selected=null,Func<int,bool> key=null){
+  bool filtered=key!=null||selected!=null||accept!=null||category!=0||search.Length!=0||skip.Length!=0||only||fold;
   var result=new List<Span>(filtered?Math.Min(all.Count,1024):all.Count);
   if(!filtered){
    for(int i=0;i<all.Count;i++)result.Add(new Span(i));
@@ -168,6 +168,7 @@ partial class LogDesk {
    if(category==6?r.level==0:category>0&&(r.kind&(1<<(category-1)))==0)continue;
    if(accept!=null&&!accept(r))continue;
    if(search!=""&&r.body.IndexOf(search,StringComparison.OrdinalIgnoreCase)<0)continue;
+   if(key!=null&&!key(i))continue;
    if(fold&&result.Count!=0&&(marked==null||(!marked.Contains(i)&&!marked.Contains(i-1)))){
     int k=result.Count-1;
     Span prev=result[k];

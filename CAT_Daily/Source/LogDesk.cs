@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v3.2";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v3.3";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -69,7 +69,7 @@ partial class LogDesk:Form {
   var fav=new ToolStripDropDownButton("AT 收藏"){Padding=new Padding(5,4,4,4)};
   Populate(fav);fav.DropDownOpening+=delegate{Populate(fav);};
   main.Items.Add(fav);
-  Btn(main,"时间差","按住 Ctrl 选两行，或选择一个折叠组",Measure);
+  Btn(main,"时间差","选两行比较，选三行以上统计相邻间隔，折叠组可比较首尾",Measure);
   foreach(string title in new[]{"全部","APP","内核","网络","音频","AT","异常"}){
    int id=groups.Count;var b=Btn(filter,title,"按正文关键词筛选，不改变设备抓取",delegate{category=id;RefreshRows();});groups.Add(b);
   }
@@ -117,6 +117,7 @@ partial class LogDesk:Form {
   DragDrop+=(s,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(f!=null&&f.Length==1)ReadFile(f[0]);else Tell("一次请拖入一个文本文件。");};
   KeyDown+=(s,e)=>{
    if(e.KeyCode==Keys.Escape&&(search.Focused||exclude.Focused)){ResetFilters();RefreshRows();grid.Focus();}
+   else if(e.Control&&e.KeyCode==Keys.K)keyOnly.PerformClick();
    else if(e.Control&&e.KeyCode==Keys.T)timeline.PerformClick();
    else if(e.Alt&&e.KeyCode==Keys.Left)ReturnView();
    else if(e.Control&&e.KeyCode==Keys.I)ImportPage();
@@ -173,7 +174,24 @@ partial class LogDesk:Form {
  }
  List<Span> Selected(){return grid.SelectedRows.Cast<DataGridViewRow>().OrderBy(r=>r.Index).Select(r=>spans[r.Index]).ToList();}
  void CopyBody(){var set=Selected();if(set.Count==0){Tell("请先选择日志。");return;}Copy(String.Join(Environment.NewLine,set.Select(g=>all[g.first].body)));}
+ static string GapSummary(List<Span> sel,List<Row> rows,Func<Row,string> field){
+  int valid=0;decimal sum=0,min=decimal.MaxValue,max=0;
+  string previous=field(rows[sel[0].first])??"";
+  decimal? from=Clock(previous);
+  for(int i=1;i<sel.Count;i++){
+   string current=field(rows[sel[i].first])??"";
+   decimal? to=Clock(current);
+   if(from.HasValue&&to.HasValue&&to>=from&&current.Contains(" ")==previous.Contains(" ")&&current.Count(c=>c==':')==previous.Count(c=>c==':')){
+    decimal diff=to.Value-from.Value;
+    valid++;sum+=diff;min=Math.Min(min,diff);max=Math.Max(max,diff);
+   }
+   previous=current;from=to;
+  }
+  if(valid==0)return "无有效间隔";
+  return String.Format("{0}/{1} 段  最短 {2:0.###}  平均 {3:0.###}  最长 {4:0.###} ms",valid,sel.Count-1,min,sum/valid,max);
+ }
  string IntervalText(List<Span> sel){
+  if(sel.Count>2)return "按所选行首条计算    设备 "+GapSummary(sel,all,r=>r.ue)+"    |    电脑 "+GapSummary(sel,all,r=>r.pc);
   if(sel.Count!=2&&(sel.Count!=1||sel[0].first==sel[0].last))return "按住 Ctrl 选中两行，或选择一个折叠组。";
   var a=all[sel[0].first];var b=all[sel.Count==2?sel[1].first:sel[0].last];
   string u=Delta(a.ue,b.ue),p=Delta(a.pc,b.pc);

@@ -6,9 +6,22 @@ using System.Windows.Forms;
 partial class LogDesk {
  readonly DataGridView eventsGrid=new DataGridView();
  readonly List<int> events=new List<int>();
- ToolStripButton timeline;
+ ToolStripButton timeline,keyOnly;
+ static string IssueKind(Row r){
+  if(Has(r.body,"TLS")||Has(r.body,"SSL")||Has(r.body,"握手"))return "TLS";
+  if((r.kind&8)!=0)return "音频";
+  if((r.kind&16)!=0)return "AT";
+  if((r.kind&4)!=0)return "网络";
+  if((r.kind&2)!=0)return "内核";
+  if((r.kind&1)!=0)return "应用";
+  return "其他";
+ }
+ bool IsKey(int i){return all[i].level!=0||marks.Contains(i)||RowTint(i)>=0;}
  Action restoreView;
  void SetupTimeline(){
+  keyOnly=Btn(filter,"关键","Ctrl+K  仅保留异常、警告、书签和高亮行，按 Ctrl+Shift+A 复制筛选结果",RefreshRows);
+  keyOnly.CheckOnClick=true;
+  filter.Items.Remove(keyOnly);filter.Items.Insert(7,keyOnly);
   timeline=Btn(main,"时间线","Ctrl+T  展开当前筛选范围内的错误和警告，点击定位",delegate{
    timeline.Checked=!timeline.Checked;
    eventsGrid.Visible=timeline.Checked;UpdateTimeline();
@@ -30,7 +43,7 @@ partial class LogDesk {
    if(e.RowIndex<0||e.RowIndex>=events.Count)return;
    var g=spans[events[e.RowIndex]];var row=all[g.first];
    var time=String.IsNullOrWhiteSpace(row.ue)?row.pc:row.ue;
-   string title=(row.level==2?"错误":"警告")+"   #"+row.no+"   "+time;
+   string title=IssueKind(row)+" · "+(row.level==2?"错误":"警告")+"   #"+row.no+"   "+time;
    if(g.last!=g.first)title+="  ×"+(g.last-g.first+1);
    string body=row.body.Length>120?row.body.Substring(0,120):row.body;
    e.Value=title+Environment.NewLine+body;

@@ -133,7 +133,7 @@ partial class LogDesk {
    foreach(string key in rules[4])if(Has(r.body,key))return false;
    return match==null||match(r.body);
   };
-  return Group(all,category,"",fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked,accept,selected);
+  return Group(all,category,"",fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked,accept,selected,keyOnly.Checked?(Func<int,bool>)IsKey:null);
  }
  static void CheckRules(LogDesk w){
   if(!Query("app & !debug | mqtt")("APP ready")||Query("app & !debug | mqtt")("APP debug")||!Query("/a.p/")("APP")||!Query("=A&B")("a&b"))throw new Exception("query");
