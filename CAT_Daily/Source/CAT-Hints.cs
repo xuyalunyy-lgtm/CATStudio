@@ -89,10 +89,14 @@ class Tips:Form {
   catch{return false;}
  }
  readonly CatHealth health=new CatHealth();
- bool Alive(){
+ bool Alive(string marker=null){
   foreach(Process p in Process.GetProcessesByName("CATStudio.bin"))using(p){
    if(!IsCat(p.Id))continue;
-   try{health.Observe(p);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+   try{
+    bool open=desk!=null&&!desk.IsDisposed;
+    health.Observe(p,open?desk.ActivityLabel:"助手未打开",marker);
+    if(open)desk.SetHostHung(health.Hung);
+   }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
    return true;
   }
   return false;
@@ -207,6 +211,7 @@ class Tips:Form {
  void Tools(){
   Hide();done=false;
   if(desk==null||desk.IsDisposed)desk=new LogDesk();
+  desk.SetHostHung(health.Hung);
   if(!desk.Visible)desk.Show();
   if(desk.WindowState==FormWindowState.Minimized)desk.WindowState=FormWindowState.Normal;
   if(!Screen.AllScreens.Any(s=>s.WorkingArea.IntersectsWith(desk.Bounds))){
@@ -248,6 +253,16 @@ class Tips:Form {
   };
   cm.Items.Add(shortcut);cm.Items.Add("打开日志目录",null,delegate{LogDesk.Folder();});cm.Items.Add(new ToolStripSeparator());
   var toggle=new ToolStripMenuItem("暂停提示");toggle.CheckOnClick=true;toggle.CheckedChanged+=delegate{paused=toggle.Checked;Hide();done=false;};
+  var diag=new ToolStripMenuItem("卡顿诊断");
+  foreach(string caption in new[]{"准备停止抓包","准备断开设备","准备退出"}){
+   string mark=caption;
+   diag.DropDownItems.Add("标记 · "+mark,null,delegate{Alive(mark);});
+  }
+  diag.DropDownItems.Add("查看记录",null,delegate{
+   try{Process.Start(new ProcessStartInfo(Path.Combine(dir,"AppHealth.log")){UseShellExecute=true});}
+   catch(Exception ex){MessageBox.Show(ex.Message,"卡顿诊断");}
+  });
+  cm.Items.Add(diag);
   cm.Items.Add(toggle);cm.Items.Add("退出提示（保留 CATStudio）",null,delegate{Application.ExitThread();});
   tray.ContextMenuStrip=cm;tray.Visible=true;Shortcuts();
   clock=new System.Windows.Forms.Timer{Interval=65};clock.Tick+=Tick;clock.Start();

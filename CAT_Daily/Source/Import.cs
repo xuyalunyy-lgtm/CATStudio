@@ -23,6 +23,7 @@ partial class LogDesk {
   }catch(IOException){}catch(UnauthorizedAccessException){}
  }
  void ImportPage(bool automatic=false){
+  if(hostHung){Tell("CATStudio 暂时无响应，已保留原日志。");return;}
   if(importer!=null){PauseSync();cancelImport=true;Tell("正在取消…");importer.CancelAsync();return;}
   if(loading){Tell("请等待当前读取结束。");return;}
   autoRead=automatic;
@@ -35,7 +36,7 @@ partial class LogDesk {
   timeout.Tick+=delegate{
    timeout.Stop();
    if(importer==worker&&!IsDisposed){
-    if(worker.CancellationPending&&automatic&&!sync.Checked)return;
+    if(worker.CancellationPending&&(hostHung||automatic&&!sync.Checked))return;
     expired=true;cancelImport=true;worker.CancelAsync();if(!readingText)loading=false;
     Tell("LogViewer 读取超时，保留原日志。等待本次读取结束后可重试。");
     TraceImport("timeout",clock.ElapsedMilliseconds,0);
@@ -51,6 +52,7 @@ partial class LogDesk {
    timeout.Dispose();importer=null;worker.Dispose();if(IsDisposed)return;
    if(!expired&&!readingText)loading=false;importButton.Text="导入 LogViewer";
    autoRead=false;
+   if(hostHung)return;
    if(automatic&&(cancel||!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
    if(cancel){if(expired)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){

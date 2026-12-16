@@ -29,15 +29,21 @@ class TestView {
   foreach(string c in new[]{"Index","UE Time Stamp","Data","Cell"})mini.Columns.Add(c,80);
   mini.Items.Add(new ListViewItem(new[]{"2","12:34:56","MiniViewer","0"}));
   f.Controls.Add(l);f.Controls.Add(aux);f.Controls.Add(mini);
+  File.WriteAllText(args[0]+".pid",System.Diagnostics.Process.GetCurrentProcess().Id.ToString());
+  bool stalled=false;
   var switcher=new Timer{Interval=80};
   switcher.Tick+=delegate{
+   if(!stalled&&File.Exists(args[0]+".stall")){
+    stalled=true;System.Threading.Thread.Sleep(8500);
+    File.WriteAllText(args[0]+".awake","1");
+   }
    if(File.Exists(args[0]+".append")&&l.VirtualListSize==1000){l.VirtualListSize=1001;File.WriteAllText(args[0]+".grown","1");}
    if(File.Exists(args[0]+".mini")){
     switcher.Stop();f.Text="ASR CATStudio 3.1.4.89 - MiniViewer";l.Hide();aux.Hide();File.WriteAllText(args[0]+".ready","1");
    }
   };switcher.Start();
   f.Shown+=delegate{f.BeginInvoke(new Action(()=>{f.Show();}));File.WriteAllText(args[0],l.Handle.ToString());};
-  var t=new Timer{Interval=30000};t.Tick+=delegate{f.Close();};t.Start();Application.Run(f);
+  var t=new Timer{Interval=55000};t.Tick+=delegate{f.Close();};t.Start();Application.Run(f);
  }
 }
 '@ | Set-Content -Encoding UTF8 -LiteralPath "$qa/Mock.cs"
@@ -66,7 +72,34 @@ partial class LogDesk{
    Console.WriteLine(w.status.Text+" "+w.importButton.Text);
    if(w.all.Count!=1000||w.all[999].body!="APP 中文, test: 999 ERROR"||w.all[0].ue!="12:00:00.010"||w.all[0].pc!="12:00:00.011"||w.all[0].no!="5001")throw new Exception("data");
    if(!w.sync.Checked||w.grid.FirstDisplayedScrollingRowIndex<900)throw new Exception("auto follow");
+   var monitor=new CatHealth(flag+".log");
+   using(var host=Process.GetProcessById(int.Parse(System.IO.File.ReadAllText(flag+".pid")))){
+    monitor.Observe(host,w.ActivityLabel,"准备停止抓包");
+    var snapshot=w.all;
+    w.ticker.Stop();
+    System.IO.File.WriteAllText(flag+".stall","1");
+    bool observed=false;var wait=Stopwatch.StartNew();
+    while(wait.ElapsedMilliseconds<14000){
+     Application.DoEvents();System.Threading.Thread.Sleep(150);
+     host.Refresh();monitor.Observe(host,w.ActivityLabel);
+     w.SetHostHung(monitor.Hung);
+     if(monitor.Hung){
+      observed=true;w.TickViewer();w.ImportPage();
+      if(w.importer!=null||w.ticker.Enabled||w.all!=snapshot)throw new Exception("blocked import");
+     }
+     if(System.IO.File.Exists(flag+".awake")&&!monitor.Hung)break;
+    }
+    monitor.End();
+    var trace=System.IO.File.ReadAllText(flag+".log");
+    Console.WriteLine(trace);
+    if(!observed||!trace.Contains("窗口恢复")||!trace.Contains("助手[")||trace.Contains("APP 中文")||!w.ticker.Enabled||!w.sync.Checked)throw new Exception("hang recovery");
+    while(w.loading&&wait.ElapsedMilliseconds<18000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+    if(w.loading||w.all!=snapshot)throw new Exception("snapshot after recovery");
+   }
+   sw.Restart();
    w.grid.FirstDisplayedScrollingRowIndex=2;
+   w.SetHostHung(true);w.SetHostHung(false);
+   if(w.ticker.Enabled||w.importer!=null)throw new Exception("manual pause lost");
    if(w.sync.Checked)throw new Exception("scroll pause");
    Console.WriteLine("auto startup, tail and scroll pause OK");
    w.fold.Checked=true;w.search.Text="test: 999 ";w.RefreshRows();
