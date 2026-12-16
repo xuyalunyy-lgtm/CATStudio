@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v2.6";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v2.7";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -95,7 +95,7 @@ partial class LogDesk:Form {
   grid.CellValueNeeded+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count)return;var g=spans[e.RowIndex];if(g.first>=all.Count)return;var r=all[g.first];
    e.Value=e.ColumnIndex==0?(marks.Count!=0&&marks.Contains(g.first)?"★ "+r.no:r.no):e.ColumnIndex==1?r.ue:e.ColumnIndex==3?r.pc:g.first==g.last?r.body:"×"+(g.last-g.first+1)+"   "+r.body;};
   grid.CellFormatting+=(s,e)=>{if(e.RowIndex<0||e.RowIndex>=spans.Count||spans[e.RowIndex].first>=all.Count)return;int level=all[spans[e.RowIndex].first].level;
-   int tint=level==0?Tint(all[spans[e.RowIndex].first].body):-1;
+   int tint=level==0?RowTint(spans[e.RowIndex].first):-1;
    if(tint>=0){e.CellStyle.BackColor=colors[tint];e.CellStyle.ForeColor=Color.Black;return;}
    if(dark){
     e.CellStyle.BackColor=level==2?Color.FromArgb(81,38,48):level==1?Color.FromArgb(73,54,28):highlight?Color.FromArgb(19,69,78):Night;

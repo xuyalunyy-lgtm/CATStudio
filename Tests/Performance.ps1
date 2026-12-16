@@ -42,6 +42,14 @@ partial class LogDesk{
     if(w.spans.Count!=size/10)throw new Exception("typing");
     Console.WriteLine("type5="+typing+"ms");w.search.Clear();w.RefreshRows();
     long scroll=TimeIt(()=>{for(int j=0;j<50;j++){w.grid.FirstDisplayedScrollingRowIndex=j*250;w.grid.Update();}});
+    w.rules=DecodeRules(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0,24),i=>(i%4)+"\tmissing"+i)));
+    int formatted=0;w.grid.CellFormatting+=delegate{formatted++;};
+    long colored;
+    using(var bmp=new Bitmap(w.grid.Width,w.grid.Height)){
+     colored=TimeIt(()=>{for(int j=0;j<100;j++){w.grid.FirstDisplayedScrollingRowIndex=300+j;w.grid.DrawToBitmap(bmp,w.grid.ClientRectangle);}});
+    }
+    Console.WriteLine("colored100="+colored+"ms cells="+formatted);if(formatted<100)throw new Exception("paint");
+    w.rules=DecodeRules(new string[0]);w.RefreshRows();
     long refresh=TimeIt(()=>{for(int j=0;j<5;j++)w.RefreshRows();});
     long timeline=TimeIt(()=>{w.timeline.PerformClick();w.eventsGrid.Update();});
     if(w.events.Count!=size/10)throw new Exception("timeline count");
@@ -52,6 +60,11 @@ partial class LogDesk{
     File.AppendAllText(file,"APP 追加\n");
     long add=TimeIt(()=>w.ReadTest(file,true));
     if(w.all.Count!=size+1||w.all[size].body!="APP 追加")throw new Exception(w.status.Text);
+    w.search.Text="failed";w.RefreshRows();
+    int gc=GC.CollectionCount(0);
+    long batch=TimeIt(()=>{for(int k=0;k<6;k++){File.AppendAllText(file,"APP failed "+k+"\n");w.ReadTest(file,true);}});
+    if(w.spans.Count!=size/10+6)throw new Exception("filtered append");
+    Console.WriteLine("filtered append6="+batch+"ms gen0="+(GC.CollectionCount(0)-gc));
     Console.WriteLine("n={0} open={1}ms filter8={2}ms scroll50={3}ms refresh5={4}ms append={5}ms managed={6}KiB",size,read,filter,scroll,refresh,add,bytes/1024);
     }catch(Exception e){err=e;}finally{w.Close();}}));};Application.Run(w);if(err!=null)throw err;
    }

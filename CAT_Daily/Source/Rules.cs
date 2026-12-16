@@ -15,6 +15,23 @@ partial class LogDesk {
  ToolStripButton business;
  static readonly Regex noise=R(@"^\s*(?:PLP\s+message|EMAC\s+IPC|IPC\s*SEND)");
  static bool Has(string body,string key){return body.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0;}
+ // 只缓存最近访问的行，固定 256 个槽位，避免随日志大小分配。
+ readonly int[] tintRows=new int[256];
+ readonly int[] rowTints=new int[256];
+ string[][] activePalette;
+ bool hasColors;
+ int RowTint(int i){
+  if(activePalette!=rules){
+   activePalette=rules;Array.Clear(tintRows,0,tintRows.Length);hasColors=false;
+   for(int j=0;j<colors.Length;j++)if(rules[j].Length!=0)hasColors=true;
+  }
+  if(!hasColors)return -1;
+  int slot=i%tintRows.Length;
+  if(tintRows[slot]!=i+1){
+   rowTints[slot]=Tint(all[i].body);tintRows[slot]=i+1;
+  }
+  return rowTints[slot];
+ }
  int Tint(string body){
   for(int i=0;i<colors.Length;i++)foreach(string key in rules[i])if(Has(body,key))return i;
   return -1;
@@ -116,12 +133,14 @@ partial class LogDesk {
   w.rules=DecodeRules(new[]{"2\tapp","4\thide"});
   w.business.Checked=true;w.all=Parse("APP ready\nPLP message\nEMAC IPC ERROR\nIPCSEND2PLP\nAPP hide",false);
   w.RefreshRows();
-  if(w.spans.Count!=2||w.Tint("APP")!=2||w.spans[1].first!=2)throw new Exception("rules");
+  if(w.spans.Count!=2||w.Tint("APP")!=2||w.RowTint(0)!=2||w.RowTint(0)!=2||w.spans[1].first!=2)throw new Exception("rules");
+  w.rules=DecodeRules(new[]{"1\tapp","4\thide"});
+  if(w.RowTint(0)!=1)throw new Exception("palette change");
   w.search.Text="app";w.RefreshRows();if(w.spans.Count!=1)throw new Exception("cache");
   w.search.Text="app none";w.RefreshRows();if(w.spans.Count!=0)throw new Exception("narrow");
   w.search.Text="APP";w.RefreshRows();if(w.spans.Count!=1)throw new Exception("backspace");
   w.ApplyRows(Parse("none\nAPP changed\nnone\nnone\nnone",false),"test",null,true);
-  if(w.spans.Count!=1||w.spans[0].first!=1)throw new Exception("new content");
+  if(w.RowTint(0)!=-1||w.RowTint(1)!=1||w.spans.Count!=1||w.spans[0].first!=1)throw new Exception("new content");
   w.search.Text="/[/";w.RefreshRows();if(w.spans.Count!=0||!w.status.Text.Contains("语法"))throw new Exception("invalid regex");
   w.rules=DecodeRules(new string[0]);w.ResetFilters();w.RefreshRows();
  }
