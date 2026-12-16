@@ -86,3 +86,9 @@ CAT-History 保存源码、构建产物与配置快照，不包含原厂运行�
 增强组件只在 CAT-History/CAT_Daily/Source 维护。LogDesk.cs 负责界面和选择，LogData.cs 处理记录，LogInput.cs 和 Follow.cs 处理文件，Import.cs 读取当前页，Results.cs 负责复制与导出。配置和抓包仍由原厂目录管理。
 
 在 CAT-History 运行 .\CAT_Daily\Build.ps1 后执行 .\Tests\Import.ps1。后者启动独立的 32 位模拟列表，检查 1000 条中文记录、筛选和取消；不读取实际抓包。提交前检查 git status，打新标签时同步更新 Switch-Version.ps1 和工程根目录的 CATStudio.bundle。
+
+## Logger 中文按钮布局
+
+正常退出 CATStudio 后，在 CAT-History 目录用 PowerShell 执行 `.\Set-LoggerLayout.ps1`。此项独立于助手版本切换，仅调整原厂 Logger 面板中两排按钮的横向位置和宽度。仅支持已校验的中文 Logger.dll，其他版本会停止安装。
+
+首次安装将原文件保存在工程的 `CAT_Daily\Backups\LoggerLayout\Logger.dll.original`。退出 CATStudio 后执行 `.\Set-LoggerLayout.ps1 -Restore` 可还原。仍从原桌面快捷方式启动。
