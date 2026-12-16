@@ -55,11 +55,21 @@ partial class LogDesk {
   }
  }
  // 普通日志逐行处理；CSV 仍用 TextFieldParser 处理转义与跨行字段。
- static IEnumerable<string[]> Fields(TextReader reader,string first,bool csv,bool tabs){
+ static IEnumerable<string[]> Fields(TextReader reader,string first,bool csv,bool tabs,List<Row> previous){
   if(!csv){
-   for(string line=first;line!=null;line=reader.ReadLine()){
-    if(tabs&&String.IsNullOrWhiteSpace(line))continue;
-    yield return tabs?line.Split('\t'):new[]{line};
+   if(tabs){
+    for(string text=first;text!=null;text=reader.ReadLine())
+     if(!String.IsNullOrWhiteSpace(text))yield return text.Split('\t');
+    yield break;
+   }
+   var source=reader as LogReader;
+   var field=new string[1];int index=0;
+   string line=first;
+   while(line!=null){
+    field[0]=line;yield return field;
+    index++;
+    string old=previous!=null&&index<previous.Count?previous[index].body:null;
+    line=source==null?reader.ReadLine():source.ReadLine(old);
    }
    yield break;
   }
@@ -83,7 +93,7 @@ partial class LogDesk {
    csv=!tabs&&(csv||Regex.IsMatch(line,@"(?i)(^|,)\s*""?(data|消息内容|正文|日志正文)""?\s*(,|$)"));
    string sep=tabs?"\t":",";
    bool first=true;
-   foreach(string[] f in Fields(sr,line,csv,tabs)){
+   foreach(string[] f in Fields(sr,line,csv,tabs,previous)){
      if(f==null||f.Length==0||f[0]==null)continue;
      if(first&&f.Length>1){
       first=false;data=Column(f,"data|message|content|日志正文|正文|数据|日志内容|消息内容|信息内容");

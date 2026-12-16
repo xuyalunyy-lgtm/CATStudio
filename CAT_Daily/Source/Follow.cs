@@ -69,13 +69,22 @@ partial class LogDesk {
    }
    return n;
   }
-  public override string ReadLine(){
+  public override string ReadLine(){return ReadLine(null);}
+  // 严格逐字符核对，只有完全相同的行才复用原字符串。
+  string Slice(int offset,int length,string old){
+   if(old!=null&&old.Length==length){
+    int i=0;while(i<length&&block[offset+i]==old[i])i++;
+    if(i==length)return old;
+   }
+   return new string(block,offset,length);
+  }
+  public string ReadLine(string old){
    StringBuilder pending=null;
    while(Fill()){
     int pos=start;
     while(start<end&&block[start]!='\r'&&block[start]!='\n')start++;
     if(start<end){
-     string line=pending==null?new string(block,pos,start-pos):pending.Append(block,pos,start-pos).ToString();
+     string line=pending==null?Slice(pos,start-pos,old):pending.Append(block,pos,start-pos).ToString();
      if(block[start++]=='\r'&&Peek()=='\n')start++;
      return line;
     }
@@ -96,13 +105,22 @@ partial class LogDesk {
  }
  void ApplyRows(List<Row> next,string name,string path,bool update){
   if(page!=null&&page.rows!=next||path!=null||name=="剪贴板"){PauseSync();page=null;}
-  Array.Clear(tintRows,0,tintRows.Length);ResetMatches();restoreView=null;changing=true;
+  // 仅在原行对象全都相同时沿用旧命中，改写、轮转和截断均重新筛选。
+  bool appended=update&&next.Count>=all.Count;
+  if(appended){
+   for(int i=0;i<all.Count;i++)if(!Object.ReferenceEquals(all[i],next[i])){appended=false;break;}
+  }
+  if(appended&&next.Count==all.Count&&path!=null&&currentFile==path)return;
+  int previousCount=all.Count;
+  if(!appended){Array.Clear(tintRows,0,tintRows.Length);ResetMatches();}
+  restoreView=null;changing=true;
   if(update){
    marks.RemoveWhere(i=>i>=next.Count||next[i].no!=all[i].no||next[i].body!=all[i].body||next[i].ue!=all[i].ue||next[i].pc!=all[i].pc);
   }else{
    poll.Stop();follow.Checked=false;marks.Clear();ResetFilters();
   }
-  all=next;source=name;currentFile=path;RefreshRows();
+  all=next;if(appended)ExtendMatches(previousCount);
+  source=name;currentFile=path;RefreshRows();
   if(!update){if(!sync.Checked&&grid.Visible&&spans.Count>0)grid.FirstDisplayedScrollingRowIndex=0;grid.Focus();}
   else if(follow.Checked&&spans.Count>0&&grid.Visible)grid.FirstDisplayedScrollingRowIndex=spans.Count-1;
  }
@@ -118,6 +136,9 @@ partial class LogDesk {
    File.WriteAllText(path,"APP 改写 ERROR\nAPP 第二行\n");
    w.ApplyRows(ReadText(path,w.all),"test",path,true);
    if(w.marks.Count!=0||w.all[0].level!=2||w.spans.Count!=2)throw new Exception("rewrite");
+   File.WriteAllText(path,"LTE 改写 ERROR\nAPP 第二行\nAPP 第三行\n");
+   w.ApplyRows(ReadText(path,w.all),"test",path,true);
+   if(w.spans.Count!=2||w.spans[0].first!=1||w.spans[1].first!=2)throw new Exception("rewrite and append");
    File.WriteAllText(path,"reset");w.ApplyRows(ReadText(path,w.all),"test",path,true);
    if(w.marks.Count!=0||w.spans.Count!=0)throw new Exception("truncate");
   }finally{File.Delete(path);}

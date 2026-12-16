@@ -107,6 +107,13 @@ partial class LogDesk {
  string lastLiteral="";
  System.Collections.BitArray hits;
  void ResetMatches(){hits=null;lastLiteral="";}
+ void ExtendMatches(int previousCount){
+  if(hits==null||hits.Length!=previousCount||!lastLiteral.Equals(search.Text.Trim().TrimStart('='),StringComparison.OrdinalIgnoreCase)){
+   ResetMatches();return;
+  }
+  hits.Length=all.Count;
+  for(int i=previousCount;i<all.Count;i++)hits[i]=Has(all[i].body,lastLiteral);
+ }
  System.Collections.BitArray LiteralMatches(string key){
   if(hits!=null&&hits.Length==all.Count&&key.Equals(lastLiteral,StringComparison.OrdinalIgnoreCase))return hits;
   bool narrow=hits!=null&&hits.Length==all.Count&&key.StartsWith(lastLiteral,StringComparison.OrdinalIgnoreCase);
