@@ -22,6 +22,24 @@ partial class LogDesk {
    if(rows.Count!=2||rows[0].no!="0007"||!rows[0].body.EndsWith("中文")||rows[1].body!="a\"b")throw new Exception("CSV");
   }finally{File.Delete(log);File.Delete(csv);}
  }
+ static void CheckPages(){
+  using(var w=new LogDesk()){
+   Func<int,Page> make=i=>new Page{list=new IntPtr(1),rows=Parse("Index\tData\n"+i+"\tAPP item "+i,false),chars=20};
+   w.TogglePages();
+   w.AcceptPage(make(1),false);w.AcceptPage(make(2),true);w.AcceptPage(make(2),true);
+   w.search.Text="item 1";w.RefreshRows();
+   if(w.spans.Count!=1||w.all.Count!=2)throw new Exception("page search");
+   w.AcceptPage(make(1),true);
+   if(w.all.Count!=2||w.spans.Count!=1)throw new Exception("page revisit");
+   for(int i=3;i<12;i++)w.AcceptPage(make(i),true);
+   if(w.history.Count!=5||w.all.Count!=6)throw new Exception("page cap");
+   w.marks.Add(5);w.TogglePages();
+   if(w.all.Count!=1||!w.marks.Contains(0)||w.history.Count!=0)throw new Exception("clear history");
+   w.TogglePages();w.AcceptPage(make(12),true);
+   w.ApplyRows(Parse("test",false),"剪贴板",null,false);
+   if(w.history.Count!=0||w.across.Checked||w.page!=null)throw new Exception("source isolation");
+  }
+ }
  public static void Check(){
   CheckStreaming();
   var data=Parse("Index\tUE Time Stamp\tData\tPC Time Stamp\n1\t111:45.214.019\tAPP ok\t26-12-14 23:59:59.950\n2\t111:45.314.020\tAPP ok\t26-12-15 00:00:00.050\n3\t111:45.514.020\tTLS handshake failed\t26-12-15 00:00:00.250\n4\t\tAUDIO WARN\t\n5\t\tAT+CSQ\t\n6\t\tkernel panic\t\n7\t\tAPP ok\t",false);
@@ -36,7 +54,7 @@ partial class LogDesk {
   var repeated=Parse("OK\nOK\nOK\nWARN\nWARN",false);
   var parts=Group(repeated,0,"",true);
   if(parts.Count!=2||parts[0].last!=2||parts[1].last!=4)throw new Exception("fold range");
-  testing=true;using(var w=new LogDesk()){CheckAppearance(w);CheckRules(w);
+  testing=true;CheckPages();using(var w=new LogDesk()){CheckAppearance(w);CheckRules(w);
    CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");

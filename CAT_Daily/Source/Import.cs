@@ -65,10 +65,9 @@ partial class LogDesk {
    ViewerPace(automatic&&next==page&&ticker.Tag==null);
    if(next==page){if(ticker.Tag!=null){ticker.Tag=null;Tell("LogViewer 已恢复同步，当前页 "+all.Count+" 条。");}return;}
    ticker.Tag=null;
-   bool keep=page!=null&&all==page.rows||automatic&&all.Count==0;
+   bool keep=page!=null||automatic&&all.Count==0;
    TraceImport("ok",clock.ElapsedMilliseconds,next.rows.Count);
-   page=next;
-   ApplyRows(next.rows,"LogViewer 当前页",null,keep);
+   AcceptPage(next,keep);
    if(sync.Checked)Tail();
   };
   worker.RunWorkerAsync();

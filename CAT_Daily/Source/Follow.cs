@@ -103,8 +103,8 @@ partial class LogDesk {
    return ReadText(path,previous);
   },Path.GetFileName(path),path,update,delegate{lastWrite=stamp;lastLength=size;});
  }
- void ApplyRows(List<Row> next,string name,string path,bool update){
-  if(page!=null&&page.rows!=next||path!=null||name=="剪贴板"){PauseSync();page=null;}
+ void ApplyRows(List<Row> next,string name,string path,bool update,bool viewer=false){
+  if(!viewer&&(page!=null||path!=null||name=="剪贴板")){PauseSync();page=null;history.Clear();across.Checked=false;}
   // 仅在原行对象全都相同时沿用旧命中，改写、轮转和截断均重新筛选。
   bool appended=update&&next.Count>=all.Count;
   if(appended){
@@ -115,7 +115,14 @@ partial class LogDesk {
   if(!appended){Array.Clear(tintRows,0,tintRows.Length);ResetMatches();}
   restoreView=null;changing=true;
   if(update){
-   marks.RemoveWhere(i=>i>=next.Count||next[i].no!=all[i].no||next[i].body!=all[i].body||next[i].ue!=all[i].ue||next[i].pc!=all[i].pc);
+   if(viewer&&!appended&&marks.Count>0){
+    var saved=new System.Collections.Generic.HashSet<Row>();
+    foreach(int i in marks)if(i<all.Count)saved.Add(all[i]);
+    var oldMarks=new System.Collections.Generic.HashSet<int>(marks);
+    marks.Clear();
+    for(int i=0;i<next.Count;i++)
+     if(saved.Contains(next[i])||oldMarks.Contains(i)&&i<all.Count&&SameRecord(all[i],next[i]))marks.Add(i);
+   }else marks.RemoveWhere(i=>i>=next.Count||!SameRecord(next[i],all[i]));
   }else{
    poll.Stop();follow.Checked=false;marks.Clear();ResetFilters();
   }

@@ -10,6 +10,39 @@ partial class LogDesk {
   public DateTime checkedAt;
  }
  Page page;
+ readonly List<Page> history=new List<Page>();
+ ToolStripButton across;
+ static bool SameRecord(Row a,Row b){
+  return a.no==b.no&&a.ue==b.ue&&a.pc==b.pc&&a.body==b.body;
+ }
+ // 只保留成功读取的整页快照。回看同一页时，使用该页最新一次成功的内容。
+ void AcceptPage(Page next,bool keep){
+  if(!across.Checked||page==null||page.list!=next.list)history.Clear();
+  else if(!SameRecord(page.rows[0],next.rows[0])){
+   history.RemoveAll(p=>SameRecord(p.rows[0],next.rows[0]));
+   history.Add(page);
+  }
+  int count=0;long chars=0;
+  foreach(Page prior in history){count+=prior.rows.Count;chars+=prior.chars;}
+  while(history.Count>0&&(history.Count>5||count>5000||chars>1000000||count+next.rows.Count>150000||chars+next.chars>16000000)){
+   count-=history[0].rows.Count;chars-=history[0].chars;history.RemoveAt(0);
+  }
+  page=next;
+  var rows=next.rows;
+  if(history.Count!=0){
+   rows=new List<Row>(count+next.rows.Count);
+   foreach(Page prior in history)rows.AddRange(prior.rows);
+   rows.AddRange(next.rows);
+  }
+  string name=across.Checked?"LogViewer 跨页 · "+(history.Count+1)+" 页":"LogViewer 当前页";
+  ApplyRows(rows,name,null,keep,true);
+ }
+ void TogglePages(){
+  across.Checked=!across.Checked;
+  if(!across.Checked)history.Clear();
+  if(page!=null)AcceptPage(page,true);
+  Tell(across.Checked?"已开启跨页，按访问顺序保留最多 5 个历史页，关闭即清空历史。":"已清空历史页，仅显示当前数据。");
+ }
  ToolStripButton sync;
  readonly Timer ticker=new Timer{Interval=2000};
  bool autoRead,hostHung,awake;
@@ -57,6 +90,7 @@ partial class LogDesk {
    ImportPage(true);
  }
  void SetupSync(){
+  across=Btn(filter,"跨页","保留当前窗口最近已读页，关闭时清空历史。最多另存 5 页、5000 行或 100 万字符",TogglePages);
   sync=Btn(main,"同步中","只同步 LogViewer 当前页，上翻暂停，点击恢复并跟到末尾",delegate{
    if(sync.Checked){PauseSync();return;}
    if(loading)return;
