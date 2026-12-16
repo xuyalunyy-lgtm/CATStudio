@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using System.Drawing;
 
@@ -40,6 +41,40 @@ partial class LogDesk {
    if(w.history.Count!=0||w.across.Checked||w.page!=null)throw new Exception("source isolation");
   }
  }
+ static void CheckReport(){
+  using(var w=new LogDesk()){
+   w.all=Parse("TLS certificate failed demo_private\nTLS certificate failed demo_private\nDNS timeout\nAUDIO underrun\nkernel panic\n+CME ERROR: 10\nno errors\nerror=0\nAPP OK\n网络断开",false);
+   w.fold.Checked=true;w.RefreshRows();
+   var report=Analyze(w.all,w.spans,()=>false);
+   var first=report.groups[0];
+   if(report.scanned!=10||report.errors!=6||report.warnings!=1||report.groups.Count!=6||
+      first.first!=0||first.last!=1||first.Count!=2||first.title!="TLS · 证书"||report.Summary().Contains("demo_private"))throw new Exception("report counts");
+   w.search.Text="DNS";w.RefreshRows();
+   report=Analyze(w.all,w.spans,()=>false);
+   if(report.scanned!=1||report.groups[0].title!="网络 · 域名解析")throw new Exception("report filter");
+   try{Analyze(w.all,w.spans,()=>true);throw new Exception("cancel report");}catch(OperationCanceledException){}
+   w.ResetFilters();w.RefreshRows();
+   w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;w.Location=new Point(-20000,-20000);w.Show();
+   using(var timer=new Timer{Interval=80}){
+    int attempts=0;
+    timer.Tick+=delegate{
+     var dlg=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("日志诊断"));
+     if(dlg==null)return;
+     if(++attempts>60){timer.Stop();dlg.Close();return;}
+     var table=dlg.Controls.OfType<ListView>().First();
+     if(table.SelectedItems.Count==0)return;
+     timer.Stop();
+     using(var image=new Bitmap(dlg.Width,dlg.Height)){
+      dlg.DrawToBitmap(image,new Rectangle(Point.Empty,dlg.Size));
+      image.Save(Path.Combine(Path.GetTempPath(),"CATReportQA.png"));
+     }
+     dlg.Controls.OfType<FlowLayoutPanel>().First().Controls.OfType<Button>().First(b=>b.Text=="定位末次").PerformClick();
+    };
+    timer.Start();w.OpenReport();
+   }
+   if(w.Current()!=1||w.fold.Checked||w.diagnosing)throw new Exception("report navigation");
+  }
+ }
  public static void Check(){
   CheckStreaming();
   var data=Parse("Index\tUE Time Stamp\tData\tPC Time Stamp\n1\t111:45.214.019\tAPP ok\t26-12-14 23:59:59.950\n2\t111:45.314.020\tAPP ok\t26-12-15 00:00:00.050\n3\t111:45.514.020\tTLS handshake failed\t26-12-15 00:00:00.250\n4\t\tAUDIO WARN\t\n5\t\tAT+CSQ\t\n6\t\tkernel panic\t\n7\t\tAPP ok\t",false);
@@ -54,7 +89,7 @@ partial class LogDesk {
   var repeated=Parse("OK\nOK\nOK\nWARN\nWARN",false);
   var parts=Group(repeated,0,"",true);
   if(parts.Count!=2||parts[0].last!=2||parts[1].last!=4)throw new Exception("fold range");
-  testing=true;CheckPages();using(var w=new LogDesk()){CheckAppearance(w);CheckRules(w);
+  testing=true;CheckPages();CheckReport();using(var w=new LogDesk()){CheckAppearance(w);CheckRules(w);
    CheckFollow(w);w.ResetFilters();w.all=data;w.source="测试数据";w.RefreshRows();w.Jump(1);if(w.grid.CurrentCell.RowIndex!=2)throw new Exception("jump");
    w.Jump(-1);if(w.grid.CurrentCell.RowIndex!=5)throw new Exception("wrap");
    w.fold.Checked=true;w.RefreshRows();w.FocusRow(0);w.Measure();if(!w.status.Text.Contains("100 ms"))throw new Exception("selection");

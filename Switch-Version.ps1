@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][ValidateSet('baseline','v1.0','v1.1','v1.2','v1.3','v1.3.1','v1.4','v1.5','v1.6','v1.7','v1.7.1','v1.8','v1.8.1','v1.9','v2.0','v2.1','v2.2','v2.2.1','v2.3','v2.4','v2.5','v2.6','v2.7','v2.8','v2.9','v3.0','v3.1','v3.2','v3.3')]$Version)
+﻿param([Parameter(Mandatory=$true)][ValidateSet('baseline','v1.0','v1.1','v1.2','v1.3','v1.3.1','v1.4','v1.5','v1.6','v1.7','v1.7.1','v1.8','v1.8.1','v1.9','v2.0','v2.1','v2.2','v2.2.1','v2.3','v2.4','v2.5','v2.6','v2.7','v2.8','v2.9','v3.0','v3.1','v3.2','v3.3','v3.4')]$Version)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!(Test-Path "$root\CAT_Daily") -or !(Test-Path "$root\Exec\CATStudio.exe")){throw '请从工程中的 CAT-History 运行'}
@@ -11,10 +11,10 @@ $vendorHash='B37FCD4218A60B823E137109743AAA624F01021B86384D288C92CD52ECE87076'
 $hasCore=Test-Path -LiteralPath "$root\Exec\CATStudio.bin"
 $vendor=if($hasCore){"$root\Exec\CATStudio.bin"}else{"$root\Exec\CATStudio.exe"}
 if((Get-FileHash -LiteralPath $vendor).Hash -ne $vendorHash){throw '当前原厂文件不是已验证版本，已停止。'}
-$single=$Version -in 'v1.8','v1.8.1','v1.9','v2.0','v2.1','v2.2','v2.2.1','v2.3','v2.4','v2.5','v2.6','v2.7','v2.8','v2.9','v3.0','v3.1','v3.2','v3.3'
+$single=$Version -in 'v1.8','v1.8.1','v1.9','v2.0','v2.1','v2.2','v2.2.1','v2.3','v2.4','v2.5','v2.6','v2.7','v2.8','v2.9','v3.0','v3.1','v3.2','v3.3','v3.4'
 
 $files=@('CATStudio.exe','日志助手.exe','CAT_Daily/CAT-Tips.exe','CAT_Daily/CAT-Hints.exe','CAT_Daily/CAT-Context.exe','CAT_Daily/Build.ps1')
-foreach($name in 'Launcher','DeskEntry','CAT-Hints','LogDesk','Review','Follow','Appearance','Import','AtFavorites','LogData','LogInput','SelfTest','Results','Health','Timeline','Details','Rules','Sync'){
+foreach($name in 'Launcher','DeskEntry','CAT-Hints','LogDesk','Review','Follow','Appearance','Import','AtFavorites','LogData','LogInput','SelfTest','Results','Health','Diagnostics','Timeline','Details','Rules','Sync'){
  $files+="CAT_Daily/Source/$name.cs"
  if($name -in 'Launcher','DeskEntry','CAT-Hints','LogDesk'){$files+="CAT_Daily/$name.cs"}
 }

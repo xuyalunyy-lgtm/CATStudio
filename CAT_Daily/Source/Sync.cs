@@ -86,7 +86,7 @@ partial class LogDesk {
   if(autoRead&&importer!=null){cancelImport=true;importer.CancelAsync();if(!readingText)loading=false;}
  }
  void TickViewer(){
-  if(!hostHung&&sync.Checked&&!loading&&importer==null&&Visible&&WindowState!=FormWindowState.Minimized&&!grid.ContextMenuStrip.Visible)
+  if(!diagnosing&&!hostHung&&sync.Checked&&!loading&&importer==null&&Visible&&WindowState!=FormWindowState.Minimized&&!grid.ContextMenuStrip.Visible)
    ImportPage(true);
  }
  void SetupSync(){

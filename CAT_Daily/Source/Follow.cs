@@ -23,7 +23,7 @@ partial class LogDesk {
   Disposed+=delegate{poll.Dispose();};
  }
  void CheckFile(){
-  if(loading||currentFile==null||!follow.Checked||!Visible||WindowState==FormWindowState.Minimized)return;
+  if(diagnosing||loading||currentFile==null||!follow.Checked||!Visible||WindowState==FormWindowState.Minimized)return;
   try{
    var info=new FileInfo(currentFile);
    if(!info.Exists){Tell("等待文件重新出现…");return;}

@@ -51,6 +51,9 @@ partial class LogDesk{
     Console.WriteLine("colored100="+colored+"ms cells="+formatted);if(formatted<100)throw new Exception("paint");
     w.rules=DecodeRules(new string[0]);w.RefreshRows();
     long refresh=TimeIt(()=>{for(int j=0;j<5;j++)w.RefreshRows();});
+    long diagnostics=TimeIt(()=>{var report=Analyze(w.all,w.spans,()=>false);
+     if(report.scanned!=size||report.errors!=size/10||report.groups.Count!=1)throw new Exception("diagnostics");});
+    Console.WriteLine("diagnostics="+diagnostics+"ms");
     long timeline=TimeIt(()=>{w.timeline.PerformClick();w.eventsGrid.Update();});
     if(w.events.Count!=size/10)throw new Exception("timeline count");
     w.LocateIssue(w.events.Count-1);

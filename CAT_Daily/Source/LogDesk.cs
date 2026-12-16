@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v3.3";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v3.4";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -56,6 +56,7 @@ partial class LogDesk:Form {
   files.DropDownItems.Add("打开文本    Ctrl+O",null,delegate{OpenLog();});
   files.DropDownItems.Add("日志目录",null,delegate{Folder();});
   files.DropDownItems.Add("导出结果    Ctrl+S",null,delegate{ExportResults();});
+  Btn(main,"诊断","Ctrl+D  汇总当前筛选范围的错误和警告，定位首末记录",OpenReport);
   Btn(main,"粘贴","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   SetupFollow();
   main.Items.Add(new ToolStripSeparator());
@@ -118,6 +119,7 @@ partial class LogDesk:Form {
   KeyDown+=(s,e)=>{
    if(e.KeyCode==Keys.Escape&&(search.Focused||exclude.Focused)){ResetFilters();RefreshRows();grid.Focus();}
    else if(e.Control&&e.KeyCode==Keys.K)keyOnly.PerformClick();
+   else if(e.Control&&e.KeyCode==Keys.D)OpenReport();
    else if(e.Control&&e.KeyCode==Keys.T)timeline.PerformClick();
    else if(e.Alt&&e.KeyCode==Keys.Left)ReturnView();
    else if(e.Control&&e.KeyCode==Keys.I)ImportPage();
