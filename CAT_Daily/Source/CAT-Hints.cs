@@ -89,17 +89,27 @@ class Tips:Form {
   catch{return false;}
  }
  readonly CatHealth health=new CatHealth();
+ Process tracked;
  bool Alive(string marker=null){
-  foreach(Process p in Process.GetProcessesByName("CATStudio.bin"))using(p){
-   if(!IsCat(p.Id))continue;
+  // 保留已核对路径的进程对象。仅在启动或退出后重新枚举。
+  if(tracked!=null){
+   try{
+    if(!tracked.HasExited){tracked.Refresh();ObserveHost(tracked,marker);return true;}
+   }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+   tracked.Dispose();tracked=null;active=0;
+  }
+  foreach(Process p in Process.GetProcessesByName("CATStudio.bin")){
+   if(tracked==null&&IsCat(p.Id))tracked=p;else p.Dispose();
+  }
+  if(tracked==null)return false;
+  ObserveHost(tracked,marker);return true;
+ }
+ void ObserveHost(Process p,string marker){
    try{
     bool open=desk!=null&&!desk.IsDisposed;
     health.Observe(p,open?desk.ActivityLabel:"助手未打开",marker);
     if(open)desk.SetHostHung(health.Hung);
    }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
-   return true;
-  }
-  return false;
  }
  static string Class(IntPtr h){var s=new StringBuilder(128);GetClassName(h,s,128);return s.ToString();}
 
@@ -267,7 +277,7 @@ class Tips:Form {
   tray.ContextMenuStrip=cm;tray.Visible=true;Shortcuts();
   clock=new System.Windows.Forms.Timer{Interval=65};clock.Tick+=Tick;clock.Start();
  }
- protected override void Dispose(bool disposing){if(disposing){health.End();if(wakeWindow!=null)wakeWindow.Dispose();if(desk!=null)desk.Dispose();if(clock!=null)clock.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}if(strong!=null)strong.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing){health.End();if(tracked!=null)tracked.Dispose();if(wakeWindow!=null)wakeWindow.Dispose();if(desk!=null)desk.Dispose();if(clock!=null)clock.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}if(strong!=null)strong.Dispose();}base.Dispose(disposing);}
  const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
  string Title{get{return (hint.Level==2?"危险  ｜  ":hint.Level==1?"注意  ｜  ":"")+hint.Title;}}
  string label="";
@@ -335,7 +345,8 @@ class Tips:Form {
    if(id==ignored||!IsCat(id)){ignored=id;if(clock.Interval!=350)clock.Interval=350;if(Visible)Hide();done=false;return;}
    active=id;
   }
-  if(clock.Interval!=65)clock.Interval=65;
+  int delay=done&&prev==w&&p==last?200:65;
+  if(clock.Interval!=delay)clock.Interval=delay;
   Rectangle fastBox;var fast=Graph(p,w,out fastBox);
   if(fast!=null){
    if(prev==w&&lastBox==fastBox&&lastTitle==fast.Title&&Visible)return;

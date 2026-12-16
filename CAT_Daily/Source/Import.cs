@@ -56,13 +56,13 @@ partial class LogDesk {
    if(automatic&&(cancel||!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
    if(cancel){if(expired)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
-    if(!automatic||ticker.Interval<6000)TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
+    if(!automatic||ticker.Tag==null)TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
     if(automatic){ticker.Interval=6000;ticker.Tag=true;}
     Tell(e.Error is InvalidDataException?e.Error.Message:"读取失败，请保持日志页打开，并确认助手与 CATStudio 权限一致。"+e.Error.Message);
     return;
    }
-   ticker.Interval=2000;
    var next=(Page)e.Result;
+   ViewerPace(automatic&&next==page&&ticker.Tag==null);
    if(next==page){if(ticker.Tag!=null){ticker.Tag=null;Tell("LogViewer 已恢复同步，当前页 "+all.Count+" 条。");}return;}
    ticker.Tag=null;
    bool keep=page!=null&&all==page.rows||automatic&&all.Count==0;

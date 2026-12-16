@@ -72,6 +72,19 @@ partial class LogDesk{
    Console.WriteLine(w.status.Text+" "+w.importButton.Text);
    if(w.all.Count!=1000||w.all[999].body!="APP 中文, test: 999 ERROR"||w.all[0].ue!="12:00:00.010"||w.all[0].pc!="12:00:00.011"||w.all[0].no!="5001")throw new Exception("data");
    if(!w.sync.Checked||w.grid.FirstDisplayedScrollingRowIndex<900)throw new Exception("auto follow");
+   for(int i=0;i<15;i++)w.ViewerPace(true);
+   if(w.ticker.Interval!=6000)throw new Exception("idle pacing");
+   w.Hide();Application.DoEvents();
+   if(w.ticker.Enabled||w.poll.Enabled||w.awake)throw new Exception("hidden timers");
+   w.Show();Application.DoEvents();
+   if(!w.ticker.Enabled||w.ticker.Interval!=2000||!w.awake)throw new Exception("visible timers");
+   w.SetHostHung(true);
+   if(w.ticker.Enabled||w.loading||w.importer!=null&&!w.importer.CancellationPending)throw new Exception("cancel pending");
+   while(w.importer!=null&&sw.ElapsedMilliseconds<21000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   w.SetHostHung(false);
+   while(w.loading&&sw.ElapsedMilliseconds<23000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   if(w.loading||w.all.Count!=1000)throw new Exception("resume");
+   Console.WriteLine("idle, hide, restore and cancellation OK");
    var monitor=new CatHealth(flag+".log");
    using(var host=Process.GetProcessById(int.Parse(System.IO.File.ReadAllText(flag+".pid")))){
     monitor.Observe(host,w.ActivityLabel,"准备停止抓包");
@@ -130,6 +143,13 @@ partial class LogDesk{
    while((w.loading||w.importer!=null||w.readingText)&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    if(w.sync.Checked||w.loading||w.importer!=null||w.all.Count!=1||w.all[0].body!="APP manual")throw new Exception("manual input race");
    Console.WriteLine("manual file wins pending sync OK");
+   w.follow.PerformClick();w.Hide();Application.DoEvents();
+   if(w.poll.Enabled||w.ticker.Enabled)throw new Exception("hidden file timer");
+   System.IO.File.AppendAllText(local,"\nAPP resumed");
+   w.Show();sw.Restart();
+   while(w.loading&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   if(w.all.Count!=2||!w.poll.Enabled||w.ticker.Enabled)throw new Exception("file resume");
+   w.follow.PerformClick();Console.WriteLine("file follow suspend/resume OK");
    System.IO.File.WriteAllText(flag+".mini","1");
    sw.Restart();while(!System.IO.File.Exists(flag+".ready")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
    var before=w.all;w.importButton.PerformClick();

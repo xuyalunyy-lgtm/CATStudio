@@ -39,7 +39,7 @@ partial class LogDesk {
   var worker=new System.ComponentModel.BackgroundWorker();worker.DoWork+=(s,e)=>e.Result=run();
   worker.RunWorkerCompleted+=(s,e)=>{
    worker.Dispose();if(IsDisposed)return;readingText=loading=false;
-   if(following&&!follow.Checked)return;
+   if(following&&(!follow.Checked||!awake))return;
    if(e.Error!=null){Tell(e.Error.Message);return;}
    if(success!=null)success();ApplyRows((List<Row>)e.Result,name,path,update);
   };worker.RunWorkerAsync();

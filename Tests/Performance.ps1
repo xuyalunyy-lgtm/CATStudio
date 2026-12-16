@@ -1,5 +1,5 @@
 ﻿# 同一台电脑上运行三次，比较中位数。managed 为加载前后托管堆差值，不包含原生窗口和进程本身。
-param([ValidateSet(30000,100000)][int]$Rows=30000)
+param([ValidateSet(30000,100000)][int]$Rows=30000,[ValidateRange(0,5000)][int]$Cycles=0,[switch]$FixedRows)
 $ErrorActionPreference='Stop'
 $out=Join-Path $env:TEMP ("catbench_"+[Guid]::NewGuid())
 New-Item -ItemType Directory $out | Out-Null
@@ -22,7 +22,7 @@ partial class LogDesk{
   while(loading&&sw.ElapsedMilliseconds<45000){Application.DoEvents();Thread.Sleep(1);}
   if(loading)throw new Exception("timeout");
  }
- public static void MeasureLog(int size){
+ public static void MeasureLog(int size,int cycles,bool fixedRows){
   testing=true;
   var file=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".log");
   try{
@@ -66,20 +66,37 @@ partial class LogDesk{
     if(w.spans.Count!=size/10+6)throw new Exception("filtered append");
     Console.WriteLine("filtered append6="+batch+"ms gen0="+(GC.CollectionCount(0)-gc));
     Console.WriteLine("n={0} open={1}ms filter8={2}ms scroll50={3}ms refresh5={4}ms append={5}ms managed={6}KiB",size,read,filter,scroll,refresh,add,bytes/1024);
+    // 循环执行真实的文件追加、筛选、隐藏和恢复。仅测试进程在采样时主动回收。
+    for(int cycle=1;cycle<=cycles;cycle++){
+     if(!fixedRows)File.AppendAllText(file,"APP failed cycle "+cycle+"\n");
+     w.ReadTest(file,true);
+     if(w.spans.Count!=size/10+6+(fixedRows?0:cycle))throw new Exception("lost row at "+cycle);
+     if(cycle%5==0){
+      w.Hide();Application.DoEvents();if(w.poll.Enabled||w.ticker.Enabled)throw new Exception("hidden timer");
+      w.Show();Application.DoEvents();
+     }
+     if(cycle==10||cycle%50==0||cycle==cycles){
+      GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
+      using(var proc=Process.GetCurrentProcess()){
+       Console.WriteLine("cycle={0} heapKiB={1} privateKiB={2} handles={3}",cycle,GC.GetTotalMemory(false)/1024,proc.PrivateMemorySize64/1024,proc.HandleCount);
+      }
+     }
+    }
     }catch(Exception e){err=e;}finally{w.Close();}}));};Application.Run(w);if(err!=null)throw err;
    }
   }finally{File.Delete(file);}
  }
 }
 class Perf{
- [STAThread]static int Main(string[] args){try{Application.EnableVisualStyles();LogDesk.MeasureLog(int.Parse(args[0]));return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
+ [STAThread]static int Main(string[] args){try{Application.EnableVisualStyles();LogDesk.MeasureLog(int.Parse(args[0]),int.Parse(args[1]),bool.Parse(args[2]));return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
 }
 '@ | Set-Content "$out/Bench.cs" -Encoding UTF8
 $net="$env:WINDIR\Microsoft.NET\Framework\v4.0.30319"
 $extra=(Get-ChildItem "$PSScriptRoot/../CAT_Daily/Source/*.cs" -Exclude Launcher.cs,DeskEntry.cs | Select-Object -ExpandProperty FullName)
 & "$net\csc.exe" /nologo /optimize+ /codepage:65001 "/lib:$net\WPF" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll,Accessibility.dll,Microsoft.VisualBasic.dll "/out:$out\Perf.exe" "$out\Bench.cs" /main:Perf $extra
 if($LASTEXITCODE){throw 'compile'}
-1..3 | ForEach-Object { & "$out\Perf.exe" $Rows; if($LASTEXITCODE){throw 'benchmark'} }
+$runs=if($Cycles){1}else{3}
+1..$runs | ForEach-Object { & "$out\Perf.exe" $Rows $Cycles $FixedRows.IsPresent; if($LASTEXITCODE){throw 'benchmark'} }
  }finally{
   foreach($item in 'Bench.cs','Perf.exe'){
    $path=Join-Path $out $item

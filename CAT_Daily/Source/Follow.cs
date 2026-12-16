@@ -15,7 +15,7 @@ partial class LogDesk {
     follow.Checked=false;Tell("请先打开或拖入文本文件。");return;
    }
    if(follow.Checked)PauseSync();
-   poll.Enabled=follow.Checked;
+   poll.Enabled=follow.Checked&&awake;
    if(follow.Checked)CheckFile();else Tell("已暂停跟随。");
   });
   follow.CheckOnClick=true;
