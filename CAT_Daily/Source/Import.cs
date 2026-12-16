@@ -176,16 +176,17 @@ partial class LogDesk {
    int ue=Column(headings,"uetimestamp|uetime|设备时间|终端时间|时间"),pc=Column(headings,"pctimestamp|pctime|电脑时间|计算机时间");
    Func<int,Row> read=i=>new Row{no=Cell(grid,i,idx),body=Cell(grid,i,body),ue=Cell(grid,i,ue),pc=Cell(grid,i,pc)};
    Row first=read(0),last=read(n-1);
-   var result=new List<Row>(n);long chars=0;
+   List<Row> result=null;long chars=0;
    DateTime checkedAt=DateTime.UtcNow;
    if(previous!=null&&previous.list==list&&previous.headings.SequenceEqual(headings)&&
       previous.rows.Count<=n&&(checkedAt-previous.checkedAt).TotalSeconds<60){
     var old=previous.rows;
     if(Same(first,old[0])&&Same(read(old.Count/2),old[old.Count/2])&&Same(read(old.Count-1),old[old.Count-1])){
      if(old.Count==n&&StillLogViewer(list,root)&&Same(last,old[n-1]))return previous;
-     result.AddRange(old);chars=previous.chars;checkedAt=previous.checkedAt;
+     result=new List<Row>(n);result.AddRange(old);chars=previous.chars;checkedAt=previous.checkedAt;
     }
    }
+   if(result==null)result=new List<Row>(n);
    for(int i=result.Count;i<n;i++){
     if(worker.CancellationPending)throw new OperationCanceledException();
     if(i%50==0){
@@ -195,7 +196,11 @@ partial class LogDesk {
     var r=read(i);
     chars+=r.body.Length+r.no.Length+r.ue.Length+r.pc.Length;
     if(chars>16000000)throw new InvalidDataException("本页超过 1600 万字符，请先缩小范围。");
-    Classify(r);result.Add(r);
+    if(previous!=null&&i<previous.rows.Count&&Same(previous.rows[i],r))r=previous.rows[i];
+    else if(i>0&&result[i-1].body==r.body){
+     Row lastRow=result[i-1];r.body=lastRow.body;r.kind=lastRow.kind;r.level=lastRow.level;
+    }else Classify(r);
+    result.Add(r);
    }
    if(!StillLogViewer(list,root)||grid.Current.RowCount<n||!Same(first,read(0))||!Same(last,read(n-1))||!Same(first,result[0])||!Same(last,result[n-1])||!Same(result[n/2],read(n/2))
      ||!headings.SequenceEqual(Headers(list)??new string[0]))throw new InvalidDataException("日志页已变化，请停留在同一页再导入。");

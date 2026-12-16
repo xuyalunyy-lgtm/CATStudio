@@ -31,20 +31,59 @@ partial class LogDesk {
   }catch(Exception e){Tell(e.Message);}
  }
  // 允许写入程序继续追加或轮转。每次仅读取打开时的长度。
- static string Snapshot(string path){
-  byte[] bytes;
-  using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
-   long size=stream.Length;
-   if(size>32000000)throw new IOException("文件超过 32 MB，请选取需要分析的片段。");
-   bytes=new byte[(int)size];int offset=0;
-   while(offset<bytes.Length){
-    int n=stream.Read(bytes,offset,bytes.Length-offset);
-    if(n==0)throw new IOException("文件发生变化，请重试。");
-    offset+=n;
-   }
+ sealed class Snapshot:FileStream {
+  readonly long end;
+  public Snapshot(string path):base(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete){
+   end=Length;
+   if(end>32000000){Dispose();throw new IOException("文件超过 32 MB，请选取需要分析的片段。");}
   }
-  try{using(var r=new StreamReader(new MemoryStream(bytes),new UTF8Encoding(false,true),true))return r.ReadToEnd();}
-  catch(DecoderFallbackException){return Encoding.GetEncoding(936).GetString(bytes);}
+  public override int Read(byte[] buffer,int offset,int count){
+   if(Position>=end||count==0)return 0;
+   int n=base.Read(buffer,offset,(int)Math.Min(count,end-Position));
+   if(n==0)throw new IOException("文件发生变化，请重试。");
+   return n;
+  }
+ }
+ // 同时限制解码后的字符总量和单次缓冲，避免在内存中保留完整文件的多个副本。
+ sealed class LogReader:TextReader {
+  readonly StreamReader input;
+  readonly char[] block=new char[8192];
+  int start,end,total;
+  public LogReader(Stream stream,Encoding encoding){input=new StreamReader(stream,encoding,true,16384,true);}
+  protected override void Dispose(bool disposing){if(disposing)input.Dispose();base.Dispose(disposing);}
+  bool Fill(){
+   if(start<end)return true;
+   start=0;end=input.Read(block,0,block.Length);
+   total+=end;
+   if(total>16000000)throw new IOException("单次最多处理 1600 万字符，请分段分析。");
+   if(Array.IndexOf(block,'\0',0,end)>=0)throw new IOException("文件疑似二进制，无法直接显示。");
+   return end!=0;
+  }
+  public override int Peek(){return Fill()?block[start]:-1;}
+  public override int Read(){return Fill()?block[start++]:-1;}
+  public override int Read(char[] buffer,int offset,int count){
+   int n=0;
+   while(n<count&&Fill()){
+    int size=Math.Min(count-n,end-start);
+    Array.Copy(block,start,buffer,offset+n,size);start+=size;n+=size;
+   }
+   return n;
+  }
+  public override string ReadLine(){
+   StringBuilder pending=null;
+   while(Fill()){
+    int pos=start;
+    while(start<end&&block[start]!='\r'&&block[start]!='\n')start++;
+    if(start<end){
+     string line=pending==null?new string(block,pos,start-pos):pending.Append(block,pos,start-pos).ToString();
+     if(block[start++]=='\r'&&Peek()=='\n')start++;
+     return line;
+    }
+    if(pending==null)pending=new StringBuilder();
+    pending.Append(block,pos,start-pos);
+   }
+   return pending==null?null:pending.ToString();
+  }
  }
  void ReadFile(string path,bool update=false){
   if(update&&loading)return;

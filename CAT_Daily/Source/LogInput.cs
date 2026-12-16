@@ -17,10 +17,16 @@ partial class LogDesk {
  static List<Row> ReadText(string path,List<Row> previous=null){
   string ext=Path.GetExtension(path).ToLowerInvariant();
   if(!new[]{".csv",".tsv",".txt",".log"}.Contains(ext))throw new Exception("仅支持日志文本。请用 CATStudio 打开二进制抓包，再复制已解码的行。");
-  if(new FileInfo(path).Length>32000000)throw new Exception("文件超过 32 MB，请选取需要分析的片段。");
-  string t=Snapshot(path);
-  if(t.Contains('\0'))throw new Exception("文件疑似二进制，无法直接显示。");
-  return Parse(t,ext==".csv",previous);
+  using(var stream=new Snapshot(path)){
+   try{
+    using(var reader=new LogReader(stream,new System.Text.UTF8Encoding(false,true)))
+     return ParseReader(reader,ext==".csv",previous);
+   }catch(System.Text.DecoderFallbackException){
+    stream.Position=0;
+    using(var reader=new LogReader(stream,System.Text.Encoding.GetEncoding(936)))
+     return ParseReader(reader,ext==".csv",previous);
+   }
+  }
  }
 
  void LoadRows(Func<List<Row>> run,string name,string path=null,bool update=false,Action success=null){

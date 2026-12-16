@@ -5,7 +5,25 @@ using System.Drawing;
 
 // 仅由 --check 调用，使用临时数据，不写用户设置。
 partial class LogDesk {
+ static void CheckStreaming(){
+  string root=Path.Combine(Path.GetTempPath(),"CATStream_"+Guid.NewGuid());
+  string log=root+".log",csv=root+".csv";
+  try{
+   string longLine=new string('x',8191);
+   File.WriteAllText(log,longLine+"\r\n中文\n末行",new System.Text.UTF8Encoding(false));
+   var rows=ReadText(log);
+   if(rows.Count!=3||rows[0].body!=longLine||rows[1].body!="中文"||rows[2].no!="3")throw new Exception("CRLF");
+   File.WriteAllText(log,"中文日志",System.Text.Encoding.GetEncoding(936));
+   if(ReadText(log)[0].body!="中文日志")throw new Exception("GBK");
+   File.WriteAllText(log,"二进制\0测试");
+   try{ReadText(log);throw new Exception("NUL");}catch(IOException){}
+   File.WriteAllText(csv,"Index,Data\r\n0007,\"APP, "+longLine+"\r\n中文\"\r\n0008,\"a\"\"b\"",System.Text.Encoding.Unicode);
+   rows=ReadText(csv);
+   if(rows.Count!=2||rows[0].no!="0007"||!rows[0].body.EndsWith("中文")||rows[1].body!="a\"b")throw new Exception("CSV");
+  }finally{File.Delete(log);File.Delete(csv);}
+ }
  public static void Check(){
+  CheckStreaming();
   var data=Parse("Index\tUE Time Stamp\tData\tPC Time Stamp\n1\t111:45.214.019\tAPP ok\t26-12-14 23:59:59.950\n2\t111:45.314.020\tAPP ok\t26-12-15 00:00:00.050\n3\t111:45.514.020\tTLS handshake failed\t26-12-15 00:00:00.250\n4\t\tAUDIO WARN\t\n5\t\tAT+CSQ\t\n6\t\tkernel panic\t\n7\t\tAPP ok\t",false);
   if(data.Count!=7||Group(data,0,"",true).Count!=6||Group(data,1,"",true).Count!=2||Group(data,6,"",false).Count!=3)throw new Exception("group");
   for(int i=1;i<=5;i++)if(Group(data,i,"",false).Count==0)throw new Exception("category "+i);

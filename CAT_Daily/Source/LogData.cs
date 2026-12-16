@@ -9,8 +9,14 @@ using Microsoft.VisualBasic.FileIO;
 // 原始记录、时间解析、异常分类和筛选。这里不读写窗口状态。
 partial class LogDesk {
  class Row {
-  public string no,ue,body,pc;
-  public int kind,level;
+  public string ue,body,pc;
+  public int sequence;
+  string explicitNo;
+  public string no {
+   get{return explicitNo??sequence.ToString();}
+   set{explicitNo=value;sequence=0;}
+  }
+  public byte kind,level;
  }
  struct Span {
   public int first,last;
@@ -33,11 +39,23 @@ partial class LogDesk {
  }
  static string Field(string[] f,int i){return i>=0&&i<f.Length?f[i].Trim():"";}
  static void Classify(Row r){
-  r.level=error.IsMatch(r.body)?2:warn.IsMatch(r.body)?1:0;
-  for(int j=0;j<cats.Length;j++)if(cats[j].IsMatch(r.body))r.kind|=1<<j;
+  r.level=(byte)(error.IsMatch(r.body)?2:warn.IsMatch(r.body)?1:0);
+  for(int j=0;j<cats.Length;j++)if(cats[j].IsMatch(r.body))r.kind|=(byte)(1<<j);
+ }
+ // CSV 标题探测已读走第一行，先交还该行，再从原读取器继续。
+ sealed class CsvReader:TextReader{
+  readonly StringReader prefix;
+  readonly TextReader rest;
+  public CsvReader(string line,TextReader rest){prefix=new StringReader(line+"\n");this.rest=rest;}
+  public override int Peek(){return prefix.Peek()<0?rest.Peek():prefix.Peek();}
+  public override int Read(){return prefix.Peek()<0?rest.Read():prefix.Read();}
+  public override int Read(char[] buffer,int index,int count){
+   int n=prefix.Read(buffer,index,count);
+   return n==count?n:n+rest.Read(buffer,index+n,count-n);
+  }
  }
  // 普通日志逐行处理；CSV 仍用 TextFieldParser 处理转义与跨行字段。
- static IEnumerable<string[]> Fields(StringReader reader,string first,bool csv,bool tabs){
+ static IEnumerable<string[]> Fields(TextReader reader,string first,bool csv,bool tabs){
   if(!csv){
    for(string line=first;line!=null;line=reader.ReadLine()){
     if(tabs&&String.IsNullOrWhiteSpace(line))continue;
@@ -45,15 +63,19 @@ partial class LogDesk {
    }
    yield break;
   }
-  using(var parser=new TextFieldParser(new StringReader(first+"\n"+reader.ReadToEnd()))){
+  using(var parser=new TextFieldParser(new CsvReader(first,reader))){
    parser.SetDelimiters(",");parser.HasFieldsEnclosedInQuotes=true;parser.TrimWhiteSpace=false;
    while(!parser.EndOfData)yield return parser.ReadFields();
   }
  }
  static List<Row> Parse(string text,bool csv,List<Row> previous=null){
   if(text.Length>16000000)throw new Exception("单次最多处理 1600 万字符，请分段复制。");
+  using(var sr=new StringReader(text))return ParseReader(sr,csv,previous);
+ }
+ static List<Row> ParseReader(TextReader sr,bool csv,List<Row> previous){
   var list=new List<Row>(previous==null?0:previous.Count+Math.Min(256,150000-previous.Count));string line;int index=-1,ue=-1,data=-1,pc=-1;
-  using(var sr=new StringReader(text.TrimStart('\uFEFF','\r','\n'))){
+  {
+   while(sr.Peek()=='\uFEFF'||sr.Peek()=='\r'||sr.Peek()=='\n')sr.Read();
    line=sr.ReadLine()??"";
    if(line.StartsWith("sep=",StringComparison.OrdinalIgnoreCase))line=sr.ReadLine()??"";
    if(line.Length==0&&sr.Peek()<0)throw new Exception("未找到可显示的日志。");
@@ -71,10 +93,10 @@ partial class LogDesk {
      if(list.Count>=150000)throw new Exception("一次最多载入 15 万行，请分段分析。");
      Row old=previous!=null&&list.Count<previous.Count?previous[list.Count]:null;
      // 逐行核对原文，截断、轮转及原地改写都不会沿用错误的记录。
-     if(!csv&&!tabs&&old!=null&&old.body==f[0]&&old.ue==""&&old.pc==""&&old.no==(list.Count+1).ToString()){
+     if(!csv&&!tabs&&old!=null&&old.body==f[0]&&old.ue==""&&old.pc==""&&old.sequence==list.Count+1){
       list.Add(old);continue;
      }
-     Row r=new Row{no=(list.Count+1).ToString(),pc="",ue="",body=f[0]};
+     Row r=new Row{sequence=list.Count+1,pc="",ue="",body=f[0]};
      if(data>=0){
       if(data>=f.Length)throw new Exception("第 "+(list.Count+1)+" 条缺少正文列，请检查分隔符。");
       r.body=f[data];r.ue=Field(f,ue);r.pc=Field(f,pc);if(Field(f,index)!="")r.no=Field(f,index);
@@ -91,7 +113,7 @@ partial class LogDesk {
      }
      Row same=old!=null&&old.body==r.body?old:list.Count>0?list[list.Count-1]:null;
      if(same!=null&&same.body==r.body){
-      if(same.no==r.no&&same.ue==r.ue&&same.pc==r.pc){list.Add(same);continue;}
+      if((r.sequence!=0?same.sequence==r.sequence:same.no==r.no)&&same.ue==r.ue&&same.pc==r.pc){list.Add(same);continue;}
       r.body=same.body;r.kind=same.kind;r.level=same.level;
      }else Classify(r);
      list.Add(r);

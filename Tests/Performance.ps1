@@ -35,6 +35,7 @@ partial class LogDesk{
     long read=TimeIt(()=>w.ReadTest(file,false));
     if(w.all.Count!=size)throw new Exception(w.status.Text);
     long bytes=GC.GetTotalMemory(true)-before;
+    Console.WriteLine("open peak working set KiB="+Process.GetCurrentProcess().PeakWorkingSet64/1024);
     long filter=TimeIt(()=>{for(int j=0;j<4;j++){w.search.Text="failed";w.RefreshRows();if(w.spans.Count!=size/10)throw new Exception("filter");w.search.Clear();w.RefreshRows();}});
     long scroll=TimeIt(()=>{for(int j=0;j<50;j++){w.grid.FirstDisplayedScrollingRowIndex=j*250;w.grid.Update();}});
     long refresh=TimeIt(()=>{for(int j=0;j<5;j++)w.RefreshRows();});
