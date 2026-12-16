@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -66,7 +66,7 @@ partial class LogDesk {
   }
  }
  static Func<string,bool> Query(string q){
-  if(q.StartsWith("="))return s=>Has(s,q.Substring(1));
+  if(q.StartsWith("=")){string literal=q.Substring(1);return s=>Has(s,literal);}
   if(q.Length>1&&q.StartsWith("/")&&q.EndsWith("/")){
    var re=new Regex(q.Substring(1,q.Length-2),RegexOptions.IgnoreCase,TimeSpan.FromMilliseconds(30));
    var watch=Stopwatch.StartNew();
@@ -74,19 +74,34 @@ partial class LogDesk {
   }
   var parts=q.Split('|').Select(x=>x.Split('&').Select(t=>t.Trim()).ToArray()).ToArray();
   if(parts.Any(a=>a.Any(x=>x==""||x=="!")))throw new ArgumentException();
+  var terms=parts.Select(group=>group.Select(term=>new {neg=term[0]=='!',key=term[0]=='!'?term.Substring(1):term}).ToArray()).ToArray();
   return s=>{
-   foreach(var group in parts){
+   foreach(var group in terms){
     bool ok=true;
-    foreach(string term in group){
-     if(term[0]=='!'?Has(s,term.Substring(1)):!Has(s,term)){ok=false;break;}
+    foreach(var term in group){
+     if(Has(s,term.key)==term.neg){ok=false;break;}
     }
     if(ok)return true;
    }
    return false;
   };
  }
+ // 每条记录只用一位，关键词加长时仅复查此前命中的记录。
+ string lastLiteral="";
+ System.Collections.BitArray hits;
+ void ResetMatches(){hits=null;lastLiteral="";}
+ System.Collections.BitArray LiteralMatches(string key){
+  if(hits!=null&&hits.Length==all.Count&&key.Equals(lastLiteral,StringComparison.OrdinalIgnoreCase))return hits;
+  bool narrow=hits!=null&&hits.Length==all.Count&&key.StartsWith(lastLiteral,StringComparison.OrdinalIgnoreCase);
+  if(hits==null||hits.Length!=all.Count)hits=new System.Collections.BitArray(all.Count);
+  for(int i=0;i<all.Count;i++)if(!narrow||hits[i])hits[i]=Has(all[i].body,key);
+  lastLiteral=key;
+  return hits;
+ }
  List<Span> FilterRows(string q){
-  var match=q==""?null:Query(q);
+  bool literal=q.Length>0&&(q[0]=='='||q[0]!='!'&&!q.Contains("|")&&!q.Contains("&")&&!(q.Length>1&&q[0]=='/'&&q.EndsWith("/")));
+  var selected=literal?LiteralMatches(q[0]=='='?q.Substring(1):q):null;
+  var match=q==""||literal?null:Query(q);
   bool quiet=business.Checked;
   Func<Row,bool> accept=null;
   if(quiet||rules[4].Length>0||match!=null)accept=r=>{
@@ -94,7 +109,7 @@ partial class LogDesk {
    foreach(string key in rules[4])if(Has(r.body,key))return false;
    return match==null||match(r.body);
   };
-  return Group(all,category,"",fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked,accept);
+  return Group(all,category,"",fold.Checked,exclude.Text.Trim(),marks,onlyMarks.Checked,accept,selected);
  }
  static void CheckRules(LogDesk w){
   if(!Query("app & !debug | mqtt")("APP ready")||Query("app & !debug | mqtt")("APP debug")||!Query("/a.p/")("APP")||!Query("=A&B")("a&b"))throw new Exception("query");
@@ -102,6 +117,11 @@ partial class LogDesk {
   w.business.Checked=true;w.all=Parse("APP ready\nPLP message\nEMAC IPC ERROR\nIPCSEND2PLP\nAPP hide",false);
   w.RefreshRows();
   if(w.spans.Count!=2||w.Tint("APP")!=2||w.spans[1].first!=2)throw new Exception("rules");
+  w.search.Text="app";w.RefreshRows();if(w.spans.Count!=1)throw new Exception("cache");
+  w.search.Text="app none";w.RefreshRows();if(w.spans.Count!=0)throw new Exception("narrow");
+  w.search.Text="APP";w.RefreshRows();if(w.spans.Count!=1)throw new Exception("backspace");
+  w.ApplyRows(Parse("none\nAPP changed\nnone\nnone\nnone",false),"test",null,true);
+  if(w.spans.Count!=1||w.spans[0].first!=1)throw new Exception("new content");
   w.search.Text="/[/";w.RefreshRows();if(w.spans.Count!=0||!w.status.Text.Contains("语法"))throw new Exception("invalid regex");
   w.rules=DecodeRules(new string[0]);w.ResetFilters();w.RefreshRows();
  }

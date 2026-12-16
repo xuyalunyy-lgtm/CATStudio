@@ -96,7 +96,7 @@ partial class LogDesk {
  }
  void ApplyRows(List<Row> next,string name,string path,bool update){
   if(page!=null&&page.rows!=next||path!=null||name=="剪贴板"){PauseSync();page=null;}
-  restoreView=null;changing=true;
+  ResetMatches();restoreView=null;changing=true;
   if(update){
    marks.RemoveWhere(i=>i>=next.Count||next[i].no!=all[i].no||next[i].body!=all[i].body||next[i].ue!=all[i].ue||next[i].pc!=all[i].pc);
   }else{

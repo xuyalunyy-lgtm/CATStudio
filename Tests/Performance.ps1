@@ -1,4 +1,5 @@
 ﻿# 同一台电脑上运行三次，比较中位数。managed 为加载前后托管堆差值，不包含原生窗口和进程本身。
+param([ValidateSet(30000,100000)][int]$Rows=30000)
 $ErrorActionPreference='Stop'
 $out=Join-Path $env:TEMP ("catbench_"+[Guid]::NewGuid())
 New-Item -ItemType Directory $out | Out-Null
@@ -37,6 +38,9 @@ partial class LogDesk{
     long bytes=GC.GetTotalMemory(true)-before;
     Console.WriteLine("open peak working set KiB="+Process.GetCurrentProcess().PeakWorkingSet64/1024);
     long filter=TimeIt(()=>{for(int j=0;j<4;j++){w.search.Text="failed";w.RefreshRows();if(w.spans.Count!=size/10)throw new Exception("filter");w.search.Clear();w.RefreshRows();}});
+    long typing=TimeIt(()=>{foreach(string q in new[]{"T","TL","TLS","TLS f","TLS fa"}){w.search.Text=q;w.RefreshRows();}});
+    if(w.spans.Count!=size/10)throw new Exception("typing");
+    Console.WriteLine("type5="+typing+"ms");w.search.Clear();w.RefreshRows();
     long scroll=TimeIt(()=>{for(int j=0;j<50;j++){w.grid.FirstDisplayedScrollingRowIndex=j*250;w.grid.Update();}});
     long refresh=TimeIt(()=>{for(int j=0;j<5;j++)w.RefreshRows();});
     long timeline=TimeIt(()=>{w.timeline.PerformClick();w.eventsGrid.Update();});
@@ -55,14 +59,14 @@ partial class LogDesk{
  }
 }
 class Perf{
- [STAThread]static int Main(){try{Application.EnableVisualStyles();LogDesk.MeasureLog(30000);return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
+ [STAThread]static int Main(string[] args){try{Application.EnableVisualStyles();LogDesk.MeasureLog(int.Parse(args[0]));return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
 }
 '@ | Set-Content "$out/Bench.cs" -Encoding UTF8
 $net="$env:WINDIR\Microsoft.NET\Framework\v4.0.30319"
 $extra=(Get-ChildItem "$PSScriptRoot/../CAT_Daily/Source/*.cs" -Exclude Launcher.cs,DeskEntry.cs | Select-Object -ExpandProperty FullName)
 & "$net\csc.exe" /nologo /optimize+ /codepage:65001 "/lib:$net\WPF" /r:UIAutomationClient.dll,UIAutomationTypes.dll,WindowsBase.dll,Accessibility.dll,Microsoft.VisualBasic.dll "/out:$out\Perf.exe" "$out\Bench.cs" /main:Perf $extra
 if($LASTEXITCODE){throw 'compile'}
-1..3 | ForEach-Object { & "$out\Perf.exe"; if($LASTEXITCODE){throw 'benchmark'} }
+1..3 | ForEach-Object { & "$out\Perf.exe" $Rows; if($LASTEXITCODE){throw 'benchmark'} }
  }finally{
   foreach($item in 'Bench.cs','Perf.exe'){
    $path=Join-Path $out $item
