@@ -93,7 +93,9 @@ partial class LogDesk {
    }finally{Marshal.ReleaseComObject(a);}
   }
   static string Cell(GridPattern grid,int row,int col){
-   return col<0?"":grid.GetItem(row,col).Current.Name??"";
+   if(col<0)return "";
+   try{return grid.GetItem(row,col).Current.Name??"";}
+   catch(ArgumentOutOfRangeException){throw new PageChanged();}
   }
   [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder text,int size);
   [DllImport("user32.dll")]static extern IntPtr GetAncestor(IntPtr h,uint flag);
@@ -163,7 +165,24 @@ partial class LogDesk {
    return match;
   }
   static bool Same(Row a,Row b){return a.no==b.no&&a.body==b.body&&a.ue==b.ue&&a.pc==b.pc;}
+  sealed class PageChanged:Exception {}
   public static Page Read(BackgroundWorker worker,Page previous){
+   // 日志滚页时列表可能在读取两个单元格之间缩短。丢弃不完整快照，最多重试一次。
+   for(int attempt=0;attempt<2;attempt++){
+    if(worker.CancellationPending)throw new OperationCanceledException();
+    try{return ReadSnapshot(worker,attempt==0?previous:null);}
+    catch(PageChanged){}
+    catch(ElementNotAvailableException){}
+    if(attempt==0){
+     for(int i=0;i<6;i++){
+      if(worker.CancellationPending)throw new OperationCanceledException();
+      System.Threading.Thread.Sleep(40);
+     }
+    }
+   }
+   throw new InvalidDataException("LogViewer 正在换页，已保留原日志。请在页面稳定后重试。");
+  }
+  static Page ReadSnapshot(BackgroundWorker worker,Page previous){
    string[] headings;IntPtr root;IntPtr list=FindList(out headings,out root);
    object pattern;
    if(!AutomationElement.FromHandle(list).TryGetCurrentPattern(GridPattern.Pattern,out pattern))
@@ -182,7 +201,10 @@ partial class LogDesk {
       previous.rows.Count<=n&&(checkedAt-previous.checkedAt).TotalSeconds<60){
     var old=previous.rows;
     if(Same(first,old[0])&&Same(read(old.Count/2),old[old.Count/2])&&Same(read(old.Count-1),old[old.Count-1])){
-     if(old.Count==n&&StillLogViewer(list,root)&&Same(last,old[n-1]))return previous;
+     if(old.Count==n){
+      if(!StillLogViewer(list,root)||grid.Current.RowCount<n||!Same(last,old[n-1]))throw new PageChanged();
+      return previous;
+     }
      result=new List<Row>(n);result.AddRange(old);chars=previous.chars;checkedAt=previous.checkedAt;
     }
    }
@@ -191,7 +213,8 @@ partial class LogDesk {
     if(worker.CancellationPending)throw new OperationCanceledException();
     if(i%50==0){
      if(!StillLogViewer(list,root))throw new InvalidDataException("日志窗口已切换，请重新导入。");
-     worker.ReportProgress(i*100/n,i+" / "+n);
+     if(grid.Current.RowCount<n)throw new PageChanged();
+     if(previous==null)worker.ReportProgress(i*100/n,i+" / "+n);
     }
     var r=read(i);
     chars+=r.body.Length+r.no.Length+r.ue.Length+r.pc.Length;
@@ -203,7 +226,7 @@ partial class LogDesk {
     result.Add(r);
    }
    if(!StillLogViewer(list,root)||grid.Current.RowCount<n||!Same(first,read(0))||!Same(last,read(n-1))||!Same(first,result[0])||!Same(last,result[n-1])||!Same(result[n/2],read(n/2))
-     ||!headings.SequenceEqual(Headers(list)??new string[0]))throw new InvalidDataException("日志页已变化，请停留在同一页再导入。");
+     ||!headings.SequenceEqual(Headers(list)??new string[0]))throw new PageChanged();
    if(result.All(r=>String.IsNullOrWhiteSpace(r.body)))throw new InvalidDataException("正文列为空，原日志已保留。");
    if(previous!=null&&previous.list==list&&previous.rows.Count==n&&previous.headings.SequenceEqual(headings)){
     int i=0;
