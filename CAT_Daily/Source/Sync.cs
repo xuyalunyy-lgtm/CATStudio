@@ -59,7 +59,7 @@ partial class LogDesk {
   if(ticker.Interval!=ms)ticker.Interval=ms;
  }
  void UpdateActivity(){
-  bool visible=Visible&&WindowState!=FormWindowState.Minimized;
+  bool visible=Recording||Visible&&WindowState!=FormWindowState.Minimized;
   if(visible==awake)return;
   awake=visible;
   if(!awake){
@@ -92,7 +92,7 @@ partial class LogDesk {
   if(autoRead&&importer!=null){cancelImport=true;importer.CancelAsync();if(!readingText)loading=false;}
  }
  void TickViewer(){
-  if(!diagnosing&&!hostHung&&sync.Checked&&!loading&&importer==null&&Visible&&WindowState!=FormWindowState.Minimized&&!grid.ContextMenuStrip.Visible)
+  if(!diagnosing&&!hostHung&&sync.Checked&&!loading&&importer==null&&(Recording||Visible&&WindowState!=FormWindowState.Minimized)&&!grid.ContextMenuStrip.Visible)
    ImportPage(true);
  }
  void SetupSync(){

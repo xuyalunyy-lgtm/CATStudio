@@ -26,3 +26,6 @@
 *.pkt
 *.bak
 /CAT_Daily/LogDesk.rules
+/CAT_Daily/Incidents/
+/CAT_Daily/IncidentKeywords.txt
+/CAT_Daily/DailyPath.request

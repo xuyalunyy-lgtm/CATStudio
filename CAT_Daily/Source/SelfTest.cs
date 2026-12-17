@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -76,7 +76,7 @@ partial class LogDesk {
   }
  }
  public static void Check(){
-  CheckStreaming();
+  CheckIncidents();CheckStreaming();
   var data=Parse("Index\tUE Time Stamp\tData\tPC Time Stamp\n1\t111:45.214.019\tAPP ok\t26-12-14 23:59:59.950\n2\t111:45.314.020\tAPP ok\t26-12-15 00:00:00.050\n3\t111:45.514.020\tTLS handshake failed\t26-12-15 00:00:00.250\n4\t\tAUDIO WARN\t\n5\t\tAT+CSQ\t\n6\t\tkernel panic\t\n7\t\tAPP ok\t",false);
   if(data.Count!=7||Group(data,0,"",true).Count!=6||Group(data,1,"",true).Count!=2||Group(data,6,"",false).Count!=3)throw new Exception("group");
   for(int i=1;i<=5;i++)if(Group(data,i,"",false).Count==0)throw new Exception("category "+i);

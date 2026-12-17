@@ -237,6 +237,18 @@ sealed class StudioCheck:Form {
   note.Text="最近一次 Logger 记录　CP ACAT "+Hex(data.ids[1])+"　AP ACAT "+Hex(data.ids[3])+"　共 "+data.files.Count+" 个候选　跳过 "+data.skipped+(data.limited?"　已达上限，请缩小目录":"")+
     "\r\n只比对 DbVersion 与 UE 值，空值、0 或格式错误视为未知。文件名仅提示类型，请在原厂 Update 中复核。";
  }
+ public static string IncidentStatus(){
+  try{
+   int pid=Host();string s=Session(pid);
+   var info=new StringBuilder("助手触发时的本机记录，非实时设备查询。主程序 PID "+pid);
+   info.AppendLine(s.Contains("Finished Init Module Logger")?"，Logger 已初始化":"，Logger 状态未知");
+   for(int i=0;i<5;i++){
+    var ids=Device(s,i);
+    if(ids.Any(x=>x!=0))info.AppendLine("Device "+i+"  CP UE "+Hex(ids[0])+" / ACAT "+Hex(ids[1])+"  AP UE "+Hex(ids[2])+" / ACAT "+Hex(ids[3]));
+   }
+   return info.ToString();
+  }catch{return "未能读取主程序状态。";}
+ }
  public static void Verify(){
   var ids=Device("iDevice0, UECP:0x00001554, ACATCP:0x00000000, UEAP:0x153bf94f, ACATAP:0x00000001",0);
   if(ids[0]!=5460||ids[2]!=356251983||MatchCode(5460,"CP",0,0)!="待确认"||MatchCode(5460,"AP",5460,12)!="版本不同"||MatchCode(5460,"CP",5460,0)!="CP 版本相同"||MatchCode(0,"CP",0,0)!="需人工核验")throw new Exception("版本匹配");

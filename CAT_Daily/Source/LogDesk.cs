@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v3.7";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v3.8";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -57,6 +57,7 @@ partial class LogDesk:Form {
   files.DropDownItems.Add("自检与解码库",null,delegate{StudioCheck.Open();});
   files.DropDownItems.Add("日志目录",null,delegate{Folder();});
   files.DropDownItems.Add("导出结果    Ctrl+S",null,delegate{ExportResults();});
+  SetupCapture();
   Btn(main,"诊断","Ctrl+D  汇总当前筛选范围的错误和警告，定位首末记录",OpenReport);
   Btn(main,"粘贴","Ctrl+V  用复制的日志替换当前视图",PasteLog);
   SetupFollow();

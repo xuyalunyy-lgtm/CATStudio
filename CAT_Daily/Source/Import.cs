@@ -53,7 +53,7 @@ partial class LogDesk {
    if(!expired&&!readingText)loading=false;importButton.Text="导入 LogViewer";
    autoRead=false;
    if(hostHung)return;
-   if(automatic&&(cancel||!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
+   if(automatic&&(cancel||!Recording&&(!Visible||WindowState==FormWindowState.Minimized)||!sync.Checked))return;
    if(cancel){if(expired)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
     if(!automatic||ticker.Tag==null)TraceImport(e.Error is InvalidDataException?"状态 "+e.Error.Message:e.Error.GetType().Name,clock.ElapsedMilliseconds,0);

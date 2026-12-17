@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
@@ -23,7 +23,7 @@ partial class LogDesk {
   Disposed+=delegate{poll.Dispose();};
  }
  void CheckFile(){
-  if(diagnosing||loading||currentFile==null||!follow.Checked||!Visible||WindowState==FormWindowState.Minimized)return;
+  if(diagnosing||loading||currentFile==null||!follow.Checked||!Recording&&(!Visible||WindowState==FormWindowState.Minimized))return;
   try{
    var info=new FileInfo(currentFile);
    if(!info.Exists){Tell("等待文件重新出现…");return;}
@@ -111,6 +111,7 @@ partial class LogDesk {
    for(int i=0;i<all.Count;i++)if(!Object.ReferenceEquals(all[i],next[i])){appended=false;break;}
   }
   if(appended&&next.Count==all.Count&&path!=null&&currentFile==path)return;
+  FeedCapture(next,path,viewer,!viewer&&(!update||path!=currentFile));
   int previousCount=all.Count;
   if(!appended){Array.Clear(tintRows,0,tintRows.Length);ResetMatches();}
   restoreView=null;changing=true;

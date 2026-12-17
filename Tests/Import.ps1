@@ -175,6 +175,23 @@ partial class LogDesk{
    w.Show();sw.Restart();
    while(w.loading&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
    if(w.all.Count!=2||!w.poll.Enabled||w.ticker.Enabled)throw new Exception("file resume");
+   var store=flag+".incidents";
+   w.recorder=new IncidentWriter(store,new[]{"panic"},()=>"mock");
+   w.FeedCapture(w.all,w.currentFile,false,true);
+   w.search.Text="unrelated";w.RefreshRows();w.Hide();Application.DoEvents();
+   if(!w.poll.Enabled||!w.awake)throw new Exception("armed background follow");
+   System.IO.File.AppendAllText(local,"\nAPP panic hidden\nAPP after");
+   sw.Restart();
+   while((w.all.Count!=4||w.loading)&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   w.recorder.Stop();
+   if(!w.recorder.Join()||System.IO.Directory.GetDirectories(store).Length!=1)throw new Exception("capture follow "+w.recorder.state);
+   var dir=System.IO.Directory.GetDirectories(store)[0];
+   var body=System.IO.File.ReadAllText(System.IO.Path.Combine(dir,"现场.txt"));
+   if(!body.Contains("APP resumed")||!body.Contains("APP panic hidden")||!body.Contains("APP after")||!body.Contains("首次触发"))throw new Exception("capture lines");
+   w.UpdateCapture();
+   if(w.poll.Enabled||w.awake)throw new Exception("capture stop");
+   w.Show();w.ResetFilters();w.RefreshRows();
+   Console.WriteLine("background capture, filter isolation and stop flush OK");
    w.follow.PerformClick();Console.WriteLine("file follow suspend/resume OK");
    System.IO.File.WriteAllText(flag+".mini","1");
    sw.Restart();while(!System.IO.File.Exists(flag+".ready")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
