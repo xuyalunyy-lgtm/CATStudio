@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -89,6 +89,17 @@ class Tips:Form {
   catch{return false;}
  }
  readonly CatHealth health=new CatHealth();
+ int checkedPid;DateTime nextAudit;int attempts;
+ void Audit(Process p){
+  if(checkedPid!=p.Id){checkedPid=p.Id;attempts=0;nextAudit=DateTime.UtcNow.AddSeconds(4);}
+  if(attempts>=3||DateTime.UtcNow<nextAudit)return;
+  attempts++;nextAudit=DateTime.UtcNow.AddSeconds(25);
+  int pid=p.Id;
+  System.Threading.Tasks.Task.Factory.StartNew(()=>StudioCheck.Startup(pid)).ContinueWith(t=>{
+   if(t.IsFaulted||IsDisposed||tray==null||checkedPid!=pid||attempts>=4||t.Result=="")return;
+   attempts=4;tray.ShowBalloonTip(9000,"CATStudio 启动自检",t.Result+" 右键托盘打开自检与解码库。",ToolTipIcon.Warning);
+  },System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
+ }
  Process tracked;
  bool Alive(string marker=null){
   // 保留已核对路径的进程对象。仅在启动或退出后重新枚举。
@@ -107,7 +118,7 @@ class Tips:Form {
  void ObserveHost(Process p,string marker){
    try{
     bool open=desk!=null&&!desk.IsDisposed;
-    health.Observe(p,open?desk.ActivityLabel:"助手未打开",marker);
+    Audit(p);health.Observe(p,open?desk.ActivityLabel:"助手未打开",marker);
     if(open)desk.SetHostHung(health.Hung);
    }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
  }
@@ -261,6 +272,7 @@ class Tips:Form {
    if(enabledKey)Shortcuts();
    else{wakeWindow.Release();openItem.Text="日志助手";tray.Text="CATStudio  ·  双击打开日志助手";Status("shortcut disabled");}
   };
+  cm.Items.Add("自检与解码库",null,delegate{StudioCheck.Open();});
   cm.Items.Add(shortcut);cm.Items.Add("打开日志目录",null,delegate{LogDesk.Folder();});cm.Items.Add(new ToolStripSeparator());
   var toggle=new ToolStripMenuItem("暂停提示");toggle.CheckOnClick=true;toggle.CheckedChanged+=delegate{paused=toggle.Checked;Hide();done=false;};
   var diag=new ToolStripMenuItem("卡顿诊断");
@@ -382,7 +394,7 @@ class Tips:Form {
 
    Read();
    if(args.Length>0&&args[0]=="--check"){
-    LogDesk.Check();
+    StudioCheck.Verify();LogDesk.Check();
     if(!Find("LTE-UlThroughput(Kbps)  (Kbps vs UE Time Stamp)").Title.Contains("上行速率")||!Find("LTE-rsrpA0dBm  ( vs UE Time Stamp)").Title.Contains("天线")||!Find("LTE-PHY-PS-Score-LTE ( vs ARFCN)").Body.Contains("频点编号"))throw new Exception("axis");
     foreach(var wa in new[]{new Rectangle(0,0,1920,1040),new Rectangle(-1366,0,1366,728),new Rectangle(0,0,1024,768)}){
      foreach(int x in new[]{wa.Left+5,wa.Left+wa.Width/2,wa.Right-225})foreach(int y in new[]{wa.Top+10,wa.Top+230,wa.Bottom-410}){

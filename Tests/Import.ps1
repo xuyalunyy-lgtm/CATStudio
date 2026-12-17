@@ -20,7 +20,7 @@ class TestView {
     shrunk=true;
     f.BeginInvoke(new Action(()=>{l.VirtualListSize=47;File.WriteAllText(args[0]+".changed","1");}));
    }
-   e.Item=new ListViewItem(new[]{(e.ItemIndex+offset).ToString(),"APP 中文, test: "+e.ItemIndex+" ERROR","36","12:00:00.011","12:00:00.010"});
+   e.Item=new ListViewItem(new[]{(e.ItemIndex+offset).ToString(),"APP 中文, test: "+(e.ItemIndex+(offset==5011?10:0))+" ERROR","36","12:00:00.011","12:00:00.010"});
   };
   // 与主表同时存在的辅助表和 MiniViewer，均带 Index 和 Data。
   var aux=new ListView{Dock=DockStyle.Bottom,Height=76,View=View.Details};
@@ -39,6 +39,8 @@ class TestView {
     File.WriteAllText(args[0]+".awake","1");
    }
    if(File.Exists(args[0]+".append")&&l.VirtualListSize==1000){l.VirtualListSize=1001;File.WriteAllText(args[0]+".grown","1");}
+   if(offset==5001&&File.Exists(args[0]+".roll")&&!File.Exists(args[0]+".rolled")){offset=5011;l.Invalidate();File.WriteAllText(args[0]+".rolled","1");}
+   if(offset==5011&&File.Exists(args[0]+".reset")){offset=5001;l.Invalidate();File.WriteAllText(args[0]+".resetok","1");}
    if(offset==5001&&File.Exists(args[0]+".flip")){
     offset=9001;l.Invalidate();File.WriteAllText(args[0]+".flipped","1");
    }
@@ -73,7 +75,7 @@ partial class LogDesk{
    try{
    var sw=Stopwatch.StartNew();
    while(w.loading&&sw.ElapsedMilliseconds<17000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
-   Console.WriteLine(w.status.Text+" "+w.importButton.Text);
+   Console.WriteLine("1000 rows ms="+sw.ElapsedMilliseconds+" "+w.status.Text+" "+w.importButton.Text);
    if(w.all.Count!=1000||w.all[999].body!="APP 中文, test: 999 ERROR"||w.all[0].ue!="12:00:00.010"||w.all[0].pc!="12:00:00.011"||w.all[0].no!="5001")throw new Exception("data");
    if(!w.sync.Checked||w.grid.FirstDisplayedScrollingRowIndex<900)throw new Exception("auto follow");
    for(int i=0;i<15;i++)w.ViewerPace(true);
@@ -131,8 +133,20 @@ partial class LogDesk{
    sw.Restart();while(!System.IO.File.Exists(flag+".grown")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
    w.sync.PerformClick();
    while(w.loading&&sw.ElapsedMilliseconds<5000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
-   if(w.all.Count!=1001||w.all[0]!=first||w.all[1000].no!="6001")throw new Exception("incremental");
+   Console.WriteLine("append ms="+sw.ElapsedMilliseconds+" rows="+w.all.Count+" sync="+w.sync.Checked+" "+w.status.Text+" ref="+(w.all[0]==first)+" grown="+System.IO.File.Exists(flag+".grown"));if(w.all.Count!=1001||w.all[0]!=first||w.all[1000].no!="6001")throw new Exception("incremental");
    w.PauseSync();Console.WriteLine("incremental OK");
+   w.across.PerformClick();
+   var expected=w.all[10];
+   System.IO.File.WriteAllText(flag+".roll","1");
+   sw.Restart();while(!System.IO.File.Exists(flag+".rolled")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
+   sw.Restart();w.sync.PerformClick();
+   while(w.loading&&sw.ElapsedMilliseconds<12000){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+   if(w.all.Count!=1011||w.all[0].no!="5001"||w.all[1010].no!="6011")throw new Exception("rolling overlap");
+   w.PauseSync();w.across.PerformClick();
+   Console.WriteLine("rolling 10/1001 ms="+sw.ElapsedMilliseconds+" reused="+(w.all[0]==expected));
+   if(w.all[0]!=expected||w.all.Count!=1001||w.all[0].no!="5011"||w.all[1000].no!="6011"||w.all[1000].body!="APP 中文, test: 1010 ERROR")throw new Exception("rolling data");
+   System.IO.File.WriteAllText(flag+".reset","1");
+   sw.Restart();while(!System.IO.File.Exists(flag+".resetok")&&sw.ElapsedMilliseconds<2000)System.Threading.Thread.Sleep(20);
    System.IO.File.WriteAllText(flag+".shrink","1");
    w.importButton.PerformClick();sw.Restart();
    while(w.loading&&sw.ElapsedMilliseconds<8000){Application.DoEvents();System.Threading.Thread.Sleep(10);}

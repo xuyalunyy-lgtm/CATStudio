@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
@@ -26,6 +26,32 @@ class Launcher {
    }
   }
  }
+// 下次启动前才更新 Daily 的目录，避免退出时被运行中的程序覆盖。
+ public static void ApplyLogPath(string dir){
+  string config=Path.Combine(dir,@"Config\CATStudio_Daily_Online.xml");
+  string request=Path.Combine(dir,@"..\CAT_Daily\DailyPath.request");
+  if(!File.Exists(request)||Running(Path.Combine(dir,"CATStudio.bin")))return;
+  var utf8=new System.Text.UTF8Encoding(false,true);
+  byte[] raw=File.ReadAllBytes(config);
+  string source=utf8.GetString(raw);
+  var m=System.Text.RegularExpressions.Regex.Matches(source,@"<LogPath>([^<]*)</LogPath>");
+  if(m.Count!=1||m[0].Groups[1].Value!=File.ReadAllText(request))throw new IOException("日志路径已改变，请在自检页取消后重新选择。");
+  string path=Path.GetFullPath(Path.Combine(dir,"Bin Logs"));
+  Directory.CreateDirectory(path);
+  using(var probe=new FileStream(Path.Combine(path,Guid.NewGuid().ToString("N")+".tmp"),FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose)){}
+  string dest=System.Security.SecurityElement.Escape(path);
+  var g=m[0].Groups[1];
+  string next=source.Substring(0,g.Index)+dest+source.Substring(g.Index+g.Length);
+  string backup=Path.GetFullPath(Path.Combine(dir,@"..\CAT_Daily\Backups\DailyPath_"+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")));
+  Directory.CreateDirectory(backup);
+  string tmp=config+"."+Guid.NewGuid().ToString("N")+".tmp";
+  try{
+   File.WriteAllBytes(tmp,utf8.GetBytes(next));
+   if(Running(Path.Combine(dir,"CATStudio.bin"))||utf8.GetString(File.ReadAllBytes(config))!=source)throw new IOException("配置正在使用或已改变。");
+   File.Replace(tmp,config,Path.Combine(backup,Path.GetFileName(config)));
+   File.Delete(request);
+  }finally{if(File.Exists(tmp))File.Delete(tmp);}
+ }
  [STAThread] static int Main(){
   string dir=AppDomain.CurrentDomain.BaseDirectory;
   string original=Path.Combine(dir,"CATStudio.bin");
@@ -34,6 +60,7 @@ class Launcher {
   using(var gate=new Mutex(true,@"Local\CATStudio_ChineseLauncher_31489",out first)){
    if(!first)return 0;
    try{
+    try{ApplyLogPath(dir);}catch(Exception ex){MessageBox.Show("无法切换日志目录，将继续启动。"+ex.Message,"CATStudio");}
     Launch(original);
    }catch(Exception e){MessageBox.Show(e.Message,"CATStudio 启动失败");return 1;}
    try{

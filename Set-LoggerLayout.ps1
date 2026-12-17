@@ -1,6 +1,7 @@
 ﻿# Logger.dll, dialog 103 (DLGTEMPLATEEX). Only the five button rectangles change.
 [CmdletBinding()]
 param([switch]$Restore)
+if(!$Restore){throw 'Logger patch disabled: loading failed. Use -Restore to recover.'}
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $target=Join-Path $root 'Exec\Logger.dll'

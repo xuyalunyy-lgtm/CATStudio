@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -22,7 +22,7 @@ partial class LogDesk:Form {
    string file=Path.Combine(root,@"Config\CATStudio_Daily_Online.xml");
    if(File.Exists(file)){
     var m=Regex.Match(File.ReadAllText(file),@"<LogPath>([^<]+)</LogPath>");
-    if(m.Success){string s=m.Groups[1].Value.Trim();if(Regex.IsMatch(s,@"^[A-Za-z]:\\")&&Directory.Exists(s))path=s;}
+    if(m.Success){string s=System.Net.WebUtility.HtmlDecode(m.Groups[1].Value.Trim());if(Regex.IsMatch(s,@"^[A-Za-z]:\\")&&Directory.Exists(s))path=s;}
    }
    if(!Directory.Exists(path))throw new Exception("找不到日常配置的日志目录。");
    Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
@@ -38,7 +38,7 @@ partial class LogDesk:Form {
  bool standalone;
  public LogDesk(bool separate=false){
   standalone=separate;
-  Text="CATStudio  ·  日志助手  v3.4";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
+  Text="CATStudio  ·  日志助手  v3.7";Font=new Font("Microsoft YaHei UI",9.5f);Size=new Size(1120,650);
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(800,420);KeyPreview=true;
   SetupToolbar();
   SetupGrid();
@@ -54,6 +54,7 @@ partial class LogDesk:Form {
   var files=new ToolStripDropDownButton("文件");
   main.Items.Add(files);
   files.DropDownItems.Add("打开文本    Ctrl+O",null,delegate{OpenLog();});
+  files.DropDownItems.Add("自检与解码库",null,delegate{StudioCheck.Open();});
   files.DropDownItems.Add("日志目录",null,delegate{Folder();});
   files.DropDownItems.Add("导出结果    Ctrl+S",null,delegate{ExportResults();});
   Btn(main,"诊断","Ctrl+D  汇总当前筛选范围的错误和警告，定位首末记录",OpenReport);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
@@ -56,8 +56,8 @@ partial class LogDesk {
    if(automatic&&(cancel||!Visible||WindowState==FormWindowState.Minimized||!sync.Checked))return;
    if(cancel){if(expired)return;TraceImport("cancel",clock.ElapsedMilliseconds,0);Tell("已取消导入，保留原日志。");return;}
    if(e.Error!=null){
-    if(!automatic||ticker.Tag==null)TraceImport(e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
-    if(automatic){ticker.Interval=6000;ticker.Tag=true;}
+    if(!automatic||ticker.Tag==null)TraceImport(e.Error is InvalidDataException?"状态 "+e.Error.Message:e.Error.GetType().Name,clock.ElapsedMilliseconds,0);
+    if(automatic){ticker.Interval=e.Error is InvalidDataException&&e.Error.Message=="当前页没有日志。"?2000:6000;ticker.Tag=true;}
     Tell(e.Error is InvalidDataException?e.Error.Message:"读取失败，请保持日志页打开，并确认助手与 CATStudio 权限一致。"+e.Error.Message);
     return;
    }
@@ -174,6 +174,7 @@ partial class LogDesk {
     try{return ReadSnapshot(worker,attempt==0?previous:null);}
     catch(PageChanged){}
     catch(ElementNotAvailableException){}
+    catch(ArgumentOutOfRangeException){}
     if(attempt==0){
      for(int i=0;i<6;i++){
       if(worker.CancellationPending)throw new OperationCanceledException();
@@ -201,6 +202,25 @@ partial class LogDesk {
    if(previous!=null&&previous.list==list&&previous.headings.SequenceEqual(headings)&&
       previous.rows.Count<=n&&(checkedAt-previous.checkedAt).TotalSeconds<60){
     var old=previous.rows;
+    // 滚动窗口保留上一页的连续尾部。仅用于一分钟内的自动同步，手动导入始终全读。
+    if(old.Count==n&&n>=64&&!Same(first,old[0])&&first.no.Length>0){
+     int skip=old.FindIndex(x=>Same(first,x)),keep=n-skip;
+     if(skip>0&&keep>=32&&old.FindLastIndex(x=>Same(first,x))==skip){
+      bool stable=true;
+      for(int k=1;k<=8&&stable;k++){
+       if(worker.CancellationPending)throw new OperationCanceledException();
+       int j=(keep-1)*k/8;
+       stable=Same(read(j),old[skip+j]);
+      }
+      if(stable){
+       result=new List<Row>(n);
+       for(int j=skip;j<n;j++){
+        Row r=old[j];result.Add(r);chars+=r.body.Length+r.no.Length+r.ue.Length+r.pc.Length;
+       }
+       checkedAt=previous.checkedAt;
+      }
+     }
+    }
     if(Same(first,old[0])&&Same(read(old.Count/2),old[old.Count/2])&&Same(read(old.Count-1),old[old.Count-1])){
      if(old.Count==n){
       if(!StillLogViewer(list,root)||grid.Current.RowCount<n||!Same(last,old[n-1]))throw new PageChanged();

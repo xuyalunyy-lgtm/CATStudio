@@ -1,10 +1,10 @@
-﻿# CATStudio
+# CATStudio
 
 唯一日常启动入口是工程的 `Exec\CATStudio.exe`。原有桌面快捷方式可继续使用。启动器同时加载同目录的原厂运行文件 `CATStudio.bin` 和 CAT_Daily 中的托盘服务。按 Ctrl+Shift+L 打开日志助手。不要单独打开内部组件。
 
 CAT-History 保存源码、构建产物与配置快照，不包含原厂运行文件、个人收藏及抓包。请从此仓库编译，切勿将仓库中的启动器当作独立软件。
 
-在工程根目录执行 `powershell.exe -NoProfile -File .\CAT-History\Switch-Version.ps1 v3.4`。切换前退出程序，备份位于 CAT_Daily/Backups。回滚 v1.7.1 及以前版本会恢复旧版根目录启动方式，原厂程序恢复为 Exec/CATStudio.exe。切换脚本不修改现场工作区或日志。
+在工程根目录执行 `powershell.exe -NoProfile -File .\CAT-History\Switch-Version.ps1 v3.7`。切换前退出程序，备份位于 CAT_Daily/Backups。回滚 v1.7.1 及以前版本会恢复旧版根目录启动方式，原厂程序恢复为 Exec/CATStudio.exe。切换脚本不修改现场工作区或日志。
 
 ## 当前用法
 
@@ -50,6 +50,17 @@ CAT-History 保存源码、构建产物与配置快照，不包含原厂运行�
 - Ctrl+T 展开时间线，按关键词标注 TLS、音频、AT、网络、内核、应用或其他。分类仅作参考。
 - 按住 Ctrl 选择三行以上后点「时间差」，按显示顺序分别汇总设备时间和电脑时间。每个折叠组取首条，缺失、格式不一致或倒退的间隔跳过，分数表示有效段数与总段数。
 
+### V3.7 自检、解码库匹配和滚动同步
+
+本次合并了 V3.5 至 V3.7 的改动。通过托盘右键或日志助手的「文件 → 自检与解码库」打开。
+
+- 启动后在后台比对本机已验证版本的四个核心文件，检查当前进程调试记录中 Logger 的初始化结果。发现异常时给出托盘提示。文件不同可能是正常升级，先核实版本。不会替换原厂模块。
+- 「启动自检与卡顿记录」显示日常工作区的日志目录、最近卡顿及导入状态。切换目录须确认，下次经原入口启动且原程序已退出时才执行，成功后备份原 XML 至 CAT_Daily/Backups/DailyPath_时间。仅替换 Daily Online 的 LogPath，不搬动旧日志。再次点按钮可以取消预约。若原路径改变则拒绝覆盖。
+- 选择 Device 0～4，刷新读取当前进程日志中的最近 UE 与 ACAT 数值。只读取日志头尾各 512 KiB。值可能滞后，拔插设备后请以 Logger 实时数值为准。可手填十六进制 UE 值。
+- 自动列出本机 Online0 的 CP、AP 库。用「扫描固件目录」选择解压后的 DBG 或固件目录，最多检查 2 万个目录项、列出 1000 个候选，跳过目录链接。读取 TXT 头部 16 KiB 的 DbVersion 字段，和 UE 值比对。0、缺失、二进制 MDB 及未知格式不会报匹配成功。版本一致也需核对固件、CP/AP 类型和设备。可复制路径，回到 Logger 的 Update 复核并更新。不会自动下发设备命令。
+- 自动同步遇到固定长度滚动窗口时，根据首条、8 个位置及读完后的复核复用重叠行。已识别的重叠部分不重复计入历史。抽样无法发现所有原地改写，约每分钟完整复核，Ctrl+I 立即全读。在卡顿前 90 秒内做过的最近标记会写入卡顿记录，标记只说明时序。
+- 按钮宽度补丁会导致 Logger 载入失败，已停用安装功能，保留 -Restore。退出主程序及助手后从 CAT-History 运行 .\Switch-Version.ps1 v3.4 可退回旧助手，不会回滚工作区和日志目录。若预约了路径切换请先取消。
+
 ### V3.4 本地日志诊断
 
 - 点击「诊断」或按 Ctrl+D，对当前筛选结果中的错误、警告进行关键词归类。每行只计入一类，合并重复时按原始数量统计。单独出现的 error=0、no errors 等状态不计入报告，故诊断数量可能低于主视图的关键词计数。
@@ -89,6 +100,4 @@ CAT-History 保存源码、构建产物与配置快照，不包含原厂运行�
 
 ## Logger 中文按钮布局
 
-正常退出 CATStudio 后，在 CAT-History 目录用 PowerShell 执行 `.\Set-LoggerLayout.ps1`。此项独立于助手版本切换，仅调整原厂 Logger 面板中两排按钮的横向位置和宽度。仅支持已校验的中文 Logger.dll，其他版本会停止安装。
-
-首次安装将原文件保存在工程的 `CAT_Daily\Backups\LoggerLayout\Logger.dll.original`。退出 CATStudio 后执行 `.\Set-LoggerLayout.ps1 -Restore` 可还原。仍从原桌面快捷方式启动。
+已停用该补丁。如仍在使用，正常退出程序后在 CAT-History 中执行 .\Set-LoggerLayout.ps1 -Restore 还原。

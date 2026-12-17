@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
 using System.Collections.Generic;
 partial class LogDesk {
@@ -20,7 +20,13 @@ partial class LogDesk {
   if(!across.Checked||page==null||page.list!=next.list)history.Clear();
   else if(!SameRecord(page.rows[0],next.rows[0])){
    history.RemoveAll(p=>SameRecord(p.rows[0],next.rows[0]));
-   history.Add(page);
+   // 已核对的滚动窗口仅保存移出视图的行，避免将仍可见的记录计入两遍。
+   int take=page.rows.IndexOf(next.rows[0]);
+   if(take>0){
+    var prefix=page.rows.GetRange(0,take);long size=0;
+    foreach(var row in prefix)size+=row.no.Length+row.body.Length+row.pc.Length+row.ue.Length;
+    history.Add(new Page{rows=prefix,chars=size});
+   }else history.Add(page);
   }
   int count=0;long chars=0;
   foreach(Page prior in history){count+=prior.rows.Count;chars+=prior.chars;}

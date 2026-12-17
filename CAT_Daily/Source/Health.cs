@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -35,6 +35,7 @@ sealed class CatHealth {
   }
   return "";
  }
+ string lastMarker;long markAt;
  int lastPid;
  public bool Hung {get;private set;}
  long since;
@@ -62,7 +63,8 @@ sealed class CatHealth {
   if(changed&&stalled)since=now;
   string label=connected?"已连接主程序":"";
   if(changed)label+=stalled?" 窗口无响应":" 窗口恢复"+Elapsed();
-  if(marker!=null)label+=" 标记="+marker;
+  if(marker!=null){lastMarker=marker;markAt=now;label+=" 标记="+marker;}
+  if(changed&&lastMarker!=null&&now-markAt<=90L*Stopwatch.Frequency)label+=" 最近标记="+lastMarker+" 距今="+((now-markAt)/(double)Stopwatch.Frequency).ToString("0.0")+"s";
   if(label=="")label=stalled?"持续无响应":"定时采样";
   string line=label+"  "+mode;
   try{
@@ -74,6 +76,6 @@ sealed class CatHealth {
  }
  public void End(){
   if(lastPid!=0)Record(Hung?"无响应期间结束监测"+Elapsed():"结束监测");
-  lastPid=0;Hung=false;lastSample=0;host.Reset();helper.Reset();
+  lastMarker=null;lastPid=0;Hung=false;lastSample=0;host.Reset();helper.Reset();
  }
 }
